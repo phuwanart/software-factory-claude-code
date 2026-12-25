@@ -108,6 +108,7 @@ def merged_titles():
 
 def add_section(changelog, version, entries):
     """Move what's under Unreleased, plus entries, to a section for this version."""
+    changelog = re.sub(r"^## \[?unreleased\]?[ \t]*$", UNRELEASED, changelog, count=1, flags=re.M | re.I)
     if UNRELEASED not in changelog:
         head, sep, rest = (changelog or "# Changelog\n").partition("\n## ")
         changelog = f"{head.rstrip()}\n\n{UNRELEASED}\n{sep}{rest}"
@@ -151,7 +152,10 @@ def merge(wt, ref):
 
 def check_and_push(branch):
     wt = worktree_of(branch)
-    res = subprocess.run(["bash", str(FACTORY / "checks.sh")], cwd=wt, capture_output=True, text=True)
+    # A hotfix is production's code, which may be older than what the main checkout's checks expect.
+    # Unlike a job, this branch may bring its own checks: a person reviews it.
+    own = wt / "factory" / "checks.sh"
+    res = subprocess.run(["bash", str(own if own.exists() else FACTORY / "checks.sh")], cwd=wt, capture_output=True, text=True)
     tail = "\n".join((res.stdout + res.stderr).rstrip().splitlines()[-40:])
     require(res.returncode == 0, f"factory/checks.sh fails in {wt} (exit {res.returncode})\n\n{tail}")
     require_clean(wt)
@@ -166,7 +170,9 @@ def require_clean(wt):
 def checkout(branch):
     wt = worktree_of(branch)
     if not wt.exists():
-        git("worktree", "add", str(wt), branch)
+        # finish only: the PR is merged and its branch is gone everywhere, so production holds its commits.
+        source = [branch] if branches(branch) else ["--no-track", "-b", branch, f"origin/{PRODUCTION}"]
+        git("worktree", "add", *source[:-1], str(wt), source[-1])
     require_clean(wt)
     return wt
 
@@ -256,8 +262,10 @@ def main(argv):
             start("hotfix", version, f"- {argv[2]}", f"Hotfix {version}: {argv[2]}")
         else:
             found = branches(f"release/{version}") + branches(f"hotfix/{version}")
-            if not found and command == "finish" and version in released():
-                return print(f"v{version} is already finished")
+            if not found and command == "finish":
+                if version in released() and ok("merge-base", "--is-ancestor", f"v{version}", f"origin/{BASE}"):
+                    return print(f"v{version} is already finished")
+                found = [b for b in (f"release/{version}", f"hotfix/{version}") if find_pr(b, PRODUCTION)]
             require(found, f"no release/{version} or hotfix/{version} branch")
             (ready if command == "ready" else finish)(version, found[0])
     except Refused as e:

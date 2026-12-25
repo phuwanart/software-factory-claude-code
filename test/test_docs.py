@@ -58,6 +58,11 @@ class PromptsTest(unittest.TestCase):
         for word in ("ZazenCodes", "GPLv3", "2026"):
             self.assertIn(word, notice)
 
+    def test_the_production_ruleset_allows_only_merge_commits(self):
+        ruleset = json.loads(re.search(r"--input - <<'EOF'\n(.*?)\nEOF", (ROOT / "INSTALL.md").read_text(), re.S)[1])
+        rule = next(r for r in ruleset["rules"] if r["type"] == "pull_request")
+        self.assertEqual(rule["parameters"].get("allowed_merge_methods"), ["merge"])
+
     def test_install_lists_exactly_the_files_that_exist(self):
         listed = set(re.findall(r"^((?:\.claude|factory|templates)/\S+)$", (ROOT / "INSTALL.md").read_text(), re.M))
         ignored = ("__pycache__", "factory/jobs/", ".claude/worktrees/", ".claude/settings.local.json", ".DS_Store")
