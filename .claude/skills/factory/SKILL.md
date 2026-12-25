@@ -39,7 +39,7 @@ spec-writer (opus) → spec.md
 builder (opus)     → commits; the first push opens a draft PR "Closes #<n>"
 gate (script)      → checks.sh, protected paths, task ticked; FAIL → builder gets the log, no reviewers spawned
 reviewers (routed) → parallel, WAIT FOR ALL; CHANGES → builder → gate → reviewers
-approver (opus)    → APPROVE: sync origin/<base>, gate, gh pr merge
+approver (opus)    → APPROVE: sync origin/<base>, gate, gh pr merge; a conflict → builder
                      ESCALATE: PR ready, decision as PR comment, label factory:needs-human
 ```
 
@@ -69,6 +69,7 @@ through the scripts. `factory/jobs/` is gitignored runtime state.
 <repo>/factory/jobs/<job-id>/build.md
 <repo>/factory/jobs/<job-id>/round-<N>/checks.md        the gate's verdict for round N
 <repo>/factory/jobs/<job-id>/round-<N>/review-<r>.md    one per routed reviewer
+<repo>/factory/jobs/<job-id>/round-<N>/merge-conflict.md  why an approved branch went back to the builder
 <repo>/factory/jobs/<job-id>/decision.md                APPROVE or ESCALATE
 <repo>/factory/jobs/<job-id>/feedback-<k>.md            the user's feedback on an escalated job
 <repo>/.worktrees/<job-id>/                    the job's worktree, on factory/<job-id>
@@ -126,8 +127,8 @@ decision:
 
 **build.** Spawn or resume `builder-<id>` with
 `<header> Build round <N>. Port: <port>.` plus what this round is for: the
-gate's `round-<N-1>/checks.md`, the reviews in `round-<N-1>/`, or
-`feedback-<k>.md`. When it returns, read `build.md`'s first line:
+gate's `round-<N-1>/checks.md`, the reviews in `round-<N-1>/`,
+`round-<N-1>/merge-conflict.md`, or `feedback-<k>.md`. When it returns, read `build.md`'s first line:
 
 - `STATUS: READY`: `factory/bin/job advance <id> gate`, then go to **gate**
   right away: the gate itself waits for the builder's stop hook to finish its
@@ -161,8 +162,12 @@ finished:
 **approve.** When the approver returns, read `decision.md`'s first line:
 
 - `APPROVE`: `factory/bin/job merge <id>`. It syncs the branch with the base,
-  runs the gate again, pushes, and merges the PR, ending in `merged`. If any
-  of that fails it moves the job to `needs-human` and says why.
+  runs the gate again, pushes, and merges the PR, ending in `merged`. When it
+  prints `back to build`, the branch conflicts with what merged meanwhile: resume
+  the builder with
+  `The approved branch conflicts with <base>: read round-<N-1>/merge-conflict.md, merge origin/<base>, push, and update build.md for round <N>.`
+  and continue like any round. If anything else fails, or no round is left, it
+  moves the job to `needs-human` and says why.
 - `ESCALATE`: `factory/bin/job advance <id> needs-human`. It marks the PR ready,
   posts the decision on it and labels the issue `factory:needs-human`.
 

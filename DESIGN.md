@@ -69,7 +69,7 @@ GPLv3 กำหนดให้บอกว่าแก้อะไร repo น�
 |---|---|
 | `factory/bin/route`, `factory/dashboard.html` | เหมือนของ ZazenCodes |
 | `factory/bin/issues` | เหมือนฉบับ Rails |
-| `factory/bin/job` | เตือนแทนหยุดเมื่อไม่รู้ราคา model และกรอง label ของคิวเองในเครื่อง |
+| `factory/bin/job` | เตือนแทนหยุดเมื่อไม่รู้ราคา model กรอง label ของคิวเองในเครื่อง และส่งงานที่ conflict ตอน merge กลับไปหา builder |
 | `factory/bin/gate` | ตรวจ `docs/progress.md` เพิ่มจากฉบับ Rails |
 | `factory/config.json`, `factory/checks.sh`, `.claude/settings.json` | ถอดส่วน Rails, เพิ่ม production branch, ราคา และ hook |
 | `.claude/agents/`, `templates/docs/` | ถอดส่วน Rails, เพิ่ม `intent/` |
