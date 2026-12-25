@@ -57,7 +57,7 @@ rewrites files, such as `--fix`.
   it, and comment density like the neighbouring code.
 - **Docs**: CLAUDE.md, `docs/architecture.md`, `docs/ui.md` and
   `docs/progress.md` are updated where the change requires it. Planning docs
-  (`docs/requirement.md`, `docs/intent/`, `docs/design/`, `docs/adr/`,
+  (`docs/requirement.md`, `docs/decision.md`, `docs/intent/`, `docs/design/`, `docs/adr/`,
   `docs/tasks/`) are protected: a change that needs one is a BLOCKED build, not a finding.
 - **Tests**: new behaviour has tests in the repo's framework, and no existing test was weakened, skipped or special-cased to pass.
   A bug fix comes with a test that would have caught it.

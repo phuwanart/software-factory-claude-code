@@ -78,7 +78,7 @@ other jobs.
   not the test.
 - Never modify or delete an existing file that matches `protected_paths` in
   `factory/config.json`; the gate fails the branch if you do. That includes the
-  planning docs (`docs/requirement.md`, `docs/intent/`, `docs/design/`,
+  planning docs (`docs/requirement.md`, `docs/decision.md`, `docs/intent/`, `docs/design/`,
   `docs/adr/`, `docs/tasks/`). If the spec can't be met without changing a protected file,
   or without an architecture change, write a BLOCKED build.md in the format
   CLAUDE.md gives.
