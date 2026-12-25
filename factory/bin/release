@@ -1,0 +1,260 @@
+#!/usr/bin/env python3
+"""Git flow releases and hotfixes. The only thing that tags or writes VERSION.
+
+Usage:
+  release start <x.y.z>               release/<x.y.z> from the base branch: VERSION, CHANGELOG.md, draft PR
+  release hotfix <x.y.z> "<summary>"  hotfix/<x.y.z> from the production branch: the same
+  release ready <x.y.z>               sync with production, run factory/checks.sh, push, mark the PR ready
+  release finish <x.y.z>              after a person merged the PR: tag it and merge it back into the base branch
+
+The branch is checked out in `.worktrees/<kind>-<x.y.z>`; your own checkout
+isn't touched. Nothing here merges into the production branch: merging the PR
+on GitHub is the approval. `ready` and `finish` can be run again after a
+failure and pick up where they stopped.
+"""
+
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from datetime import date
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+FACTORY = REPO / "factory"
+CONFIG = json.loads((FACTORY / "config.json").read_text())
+BASE, PRODUCTION = CONFIG["base_branch"], CONFIG["production_branch"]
+UNRELEASED = "## [Unreleased]"
+
+
+class Refused(Exception):
+    pass
+
+
+def require(cond, msg):
+    if not cond:
+        raise Refused(msg)
+
+
+def run(cmd, cwd=REPO, check=True):
+    res = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    require(not check or res.returncode == 0, f"`{' '.join(cmd[:4])}` failed: {(res.stderr or res.stdout).strip()}")
+    return res
+
+
+def git(*args, cwd=REPO, check=True):
+    return run(["git", *args], cwd, check).stdout.strip()
+
+
+def ok(*args, cwd=REPO):
+    return run(["git", *args], cwd, check=False).returncode == 0
+
+
+def number(version):
+    return tuple(map(int, version.split(".")))
+
+
+def released():
+    """Released versions, oldest first."""
+    tags = [t[1:] for t in git("tag", "--list", "v*").splitlines() if re.fullmatch(r"v\d+\.\d+\.\d+", t)]
+    return sorted(tags, key=number)
+
+
+def branches(pattern):
+    """Matching branches, here or on origin."""
+    refs = git("for-each-ref", "--format=%(refname)", f"refs/heads/{pattern}", f"refs/remotes/origin/{pattern}")
+    return sorted({re.sub(r"^refs/(heads|remotes/origin)/", "", r) for r in refs.splitlines()})
+
+
+def worktree_of(branch):
+    return REPO / ".worktrees" / branch.replace("/", "-")
+
+
+def find_pr(branch, base):
+    prs = json.loads(run(["gh", "pr", "list", "--head", branch, "--base", base, "--state", "all",
+                          "--json", "number,url,state,isDraft,mergeCommit"]).stdout)
+    prs = [p for p in prs if p["state"] != "CLOSED"]
+    return max(prs, key=lambda p: p["number"]) if prs else None
+
+
+def open_pr(branch, base, title, body, draft):
+    run(["gh", "pr", "create", *(["--draft"] if draft else []), "--base", base, "--head", branch,
+         "--title", title, "--body", body], cwd=worktree_of(branch))
+    return find_pr(branch, base)
+
+
+# ---- Changelog --------------------------------------------------------------
+
+
+def merged_titles():
+    """One line per change that reached the base branch since the last release."""
+    since = f"v{released()[-1]}.." if released() else ""
+    log = git("log", "--first-parent", "--format=%s%x1f%b%x1e", f"{since}origin/{BASE}")
+    lines = []
+    for entry in filter(str.strip, log.split("\x1e")):
+        subject, _, body = entry.lstrip("\n").partition("\x1f")
+        pr = re.match(r"Merge pull request #(\d+) from [^/]+/(\S+)", subject)
+        if pr and re.match(r"(release|hotfix)/", pr[2]):
+            continue
+        title = body.strip().splitlines()[0] if pr and body.strip() else subject
+        lines.append(f"- {title} (#{pr[1]})" if pr else f"- {title}")
+    return "\n".join(lines)
+
+
+def add_section(changelog, version, entries):
+    """Move what's under Unreleased, plus entries, to a section for this version."""
+    if UNRELEASED not in changelog:
+        head, sep, rest = (changelog or "# Changelog\n").partition("\n## ")
+        changelog = f"{head.rstrip()}\n\n{UNRELEASED}\n{sep}{rest}"
+    head, _, tail = changelog.partition(UNRELEASED)
+    written, sep, older = tail.partition("\n## ")
+    parts = [f"{head}{UNRELEASED}", f"## [{version}] - {date.today().isoformat()}", written.strip(), entries.strip(),
+             f"## {older}".strip() if sep else ""]
+    return "\n\n".join(filter(None, parts)) + "\n"
+
+
+# ---- Merging ----------------------------------------------------------------
+
+
+def merge(wt, ref):
+    """Merge ref into the worktree's branch, or leave the branch as it was.
+
+    Two release branches always collide on VERSION and CHANGELOG.md: the higher
+    version wins and the changelog keeps both sections.
+    """
+    if ok("merge", "--no-edit", ref, cwd=wt):
+        return
+    conflicts = git("diff", "--name-only", "--diff-filter=U", cwd=wt).splitlines()
+    if not conflicts or set(conflicts) - {"VERSION", "CHANGELOG.md"}:
+        git("merge", "--abort", cwd=wt, check=False)
+        raise Refused(f"merging {ref} conflicts in {', '.join(conflicts) or 'the worktree'}. "
+                      f"Run the merge in {wt}, resolve it, commit, and run this again")
+    if "VERSION" in conflicts:
+        sides = [git("show", f"{side}:VERSION", cwd=wt) for side in ("HEAD", "MERGE_HEAD")]
+        (wt / "VERSION").write_text(max(sides, key=number) + "\n")
+    if "CHANGELOG.md" in conflicts:
+        with tempfile.TemporaryDirectory() as tmp:
+            names = []
+            for stage in (2, 1, 3):  # ours, base, theirs
+                side = run(["git", "show", f":{stage}:CHANGELOG.md"], wt, check=False)
+                names.append(f"{tmp}/{stage}")
+                Path(names[-1]).write_text(side.stdout if side.returncode == 0 else "")
+            (wt / "CHANGELOG.md").write_text(run(["git", "merge-file", "-p", "--union", *names], wt).stdout)
+    git("add", *conflicts, cwd=wt)
+    git("commit", "--no-edit", cwd=wt)
+
+
+def check_and_push(branch):
+    wt = worktree_of(branch)
+    res = subprocess.run(["bash", str(FACTORY / "checks.sh")], cwd=wt, capture_output=True, text=True)
+    tail = "\n".join((res.stdout + res.stderr).rstrip().splitlines()[-40:])
+    require(res.returncode == 0, f"factory/checks.sh fails in {wt} (exit {res.returncode})\n\n{tail}")
+    require_clean(wt)
+    git("push", "-u", "origin", branch, cwd=wt)
+
+
+def require_clean(wt):
+    dirty = git("status", "--porcelain", cwd=wt)
+    require(not dirty, f"{wt} has uncommitted changes:\n{dirty}")
+
+
+def checkout(branch):
+    wt = worktree_of(branch)
+    if not wt.exists():
+        git("worktree", "add", str(wt), branch)
+    require_clean(wt)
+    return wt
+
+
+# ---- Commands ---------------------------------------------------------------
+
+
+def start(kind, version, entries, title):
+    latest = released()[-1:]
+    require(not latest or number(version) > number(latest[0]), f"{version} isn't newer than {''.join(latest)}")
+    busy = branches(f"{kind}/*")
+    require(not busy, f"{', '.join(busy)} is still open; finish it first")
+    source = BASE if kind == "release" else PRODUCTION
+    branch = f"{kind}/{version}"
+    wt = worktree_of(branch)
+    git("worktree", "add", "--no-track", "-b", branch, str(wt), f"origin/{source}")
+    (wt / "VERSION").write_text(version + "\n")
+    changelog = wt / "CHANGELOG.md"
+    changelog.write_text(add_section(changelog.read_text() if changelog.exists() else "", version, entries))
+    git("add", "VERSION", "CHANGELOG.md", cwd=wt)
+    git("commit", "-m", title, cwd=wt)
+    git("push", "-u", "origin", branch, cwd=wt)
+    pr = open_pr(branch, PRODUCTION, title, entries, draft=True)
+    print(f"{branch} is in {wt}\ndraft PR into {PRODUCTION}: {pr['url']}")
+
+
+def ready(version, branch):
+    latest = released()[-1:]
+    require(not latest or number(version) > number(latest[0]),
+            f"{''.join(latest)} was released meanwhile; {version} must be newer. Start again with a higher "
+            f"version, move the fixes over, and delete {branch} with its worktree and PR")
+    wt = checkout(branch)
+    merge(wt, f"origin/{PRODUCTION}")
+    check_and_push(branch)
+    title = git("log", "-1", "--format=%s", "--", "VERSION", cwd=wt)
+    pr = find_pr(branch, PRODUCTION) or open_pr(branch, PRODUCTION, title, "", draft=True)
+    if pr["isDraft"]:
+        run(["gh", "pr", "ready", str(pr["number"])])
+    print(f"ready: a person merges {pr['url']} into {PRODUCTION} on GitHub, then: release finish {version}")
+
+
+def finish(version, branch):
+    pr = find_pr(branch, PRODUCTION)
+    require(pr and pr["state"] == "MERGED", f"the PR of {branch} isn't merged into {PRODUCTION} yet"
+            + (f": {pr['url']}" if pr else ""))
+    tag, commit = f"v{version}", pr["mergeCommit"]["oid"]
+    if not ok("rev-parse", "--verify", "--quiet", f"refs/tags/{tag}"):
+        git("tag", "-a", tag, "-m", tag, commit)
+    require(git("rev-parse", f"{tag}^{{commit}}") == commit, f"{tag} already exists on another commit")
+    git("push", "origin", f"refs/tags/{tag}")
+
+    back = find_pr(branch, BASE)
+    if not back or back["state"] != "MERGED":
+        wt = checkout(branch)
+        merge(wt, f"origin/{PRODUCTION}")
+        merge(wt, f"origin/{BASE}")
+        check_and_push(branch)
+        back = back or open_pr(branch, BASE, f"Merge {tag} back into {BASE}", f"Brings {tag} back into `{BASE}`.",
+                               draft=False)
+        run(["gh", "pr", "merge", str(back["number"]), "--merge"])
+
+    wt = worktree_of(branch)
+    if wt.exists():
+        require_clean(wt)
+        git("worktree", "remove", "--force", str(wt))
+    git("branch", "-D", branch, check=False)
+    git("push", "origin", "--delete", branch, check=False)  # GitHub may have deleted it on merge
+    git("fetch", "--prune", "origin", check=False)
+    print(f"{tag} is tagged on {PRODUCTION} and merged back into {BASE} (PR #{back['number']})")
+
+
+def main(argv):
+    commands = {"start": 2, "hotfix": 3, "ready": 2, "finish": 2}
+    if not argv or commands.get(argv[0]) != len(argv):
+        sys.exit(__doc__.strip())
+    command, version = argv[:2]
+    try:
+        require(re.fullmatch(r"\d+\.\d+\.\d+", version), f"{version} isn't a version like 1.2.0")
+        git("fetch", "--prune", "--tags", "origin")
+        if command == "start":
+            start("release", version, merged_titles(), f"Release {version}")
+        elif command == "hotfix":
+            start("hotfix", version, f"- {argv[2]}", f"Hotfix {version}: {argv[2]}")
+        else:
+            found = branches(f"release/{version}") + branches(f"hotfix/{version}")
+            if not found and command == "finish" and version in released():
+                return print(f"v{version} is already finished")
+            require(found, f"no release/{version} or hotfix/{version} branch")
+            (ready if command == "ready" else finish)(version, found[0])
+    except Refused as e:
+        sys.exit(f"release: {e}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
