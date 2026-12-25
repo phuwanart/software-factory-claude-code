@@ -21,11 +21,14 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[2]
+# The main checkout, also when this runs from the copy inside a worktree.
+REPO = Path(subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], check=True,
+                           cwd=Path(__file__).resolve().parent, capture_output=True, text=True).stdout.strip()).parent
 FACTORY = REPO / "factory"
 CONFIG = json.loads((FACTORY / "config.json").read_text())
 BASE, PRODUCTION = CONFIG["base_branch"], CONFIG["production_branch"]
 UNRELEASED = "## [Unreleased]"
+BODY_LIMIT = 60_000  # GitHub refuses a pull request body over 65,536 characters
 
 
 class Refused(Exception):
@@ -52,7 +55,8 @@ def ok(*args, cwd=REPO):
 
 
 def number(version):
-    return tuple(map(int, version.split(".")))
+    """1.2.0 → (1, 2, 0), ignoring a suffix such as -dev."""
+    return tuple(map(int, re.findall(r"\d+", version)[:3]))
 
 
 def released():
@@ -80,7 +84,7 @@ def find_pr(branch, base):
 
 def open_pr(branch, base, title, body, draft):
     run(["gh", "pr", "create", *(["--draft"] if draft else []), "--base", base, "--head", branch,
-         "--title", title, "--body", body], cwd=worktree_of(branch))
+         "--title", title, "--body", body[:BODY_LIMIT]], cwd=worktree_of(branch))
     return find_pr(branch, base)
 
 
@@ -173,8 +177,12 @@ def checkout(branch):
 def start(kind, version, entries, title):
     latest = released()[-1:]
     require(not latest or number(version) > number(latest[0]), f"{version} isn't newer than {''.join(latest)}")
-    busy = branches(f"{kind}/*")
-    require(not busy, f"{', '.join(busy)} is still open; finish it first")
+    # Branches of released versions, or with other names, are leftovers rather than work in progress.
+    busy = [b for b in branches(f"{kind}/*") if re.fullmatch(r"\w+/\d+\.\d+\.\d+", b)
+            and (not latest or number(b.split("/")[1]) > number(latest[0]))]
+    busy += [b for b in branches(f"*/{version}") if b in {f"release/{version}", f"hotfix/{version}"} - set(busy)]
+    require(not busy, f"{', '.join(busy)} is already open. Carry on with `release ready` or `release finish`; "
+            "for a second branch of the other kind, pick another version")
     source = BASE if kind == "release" else PRODUCTION
     branch = f"{kind}/{version}"
     wt = worktree_of(branch)

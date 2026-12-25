@@ -151,3 +151,41 @@ class ReleaseTest(Sandbox):
         self.tool("release", "hotfix", "1.0.1", "Fix the total")
         self.ship("1.1.0")
         self.assertIn("1.1.0", self.tool("release", "ready", "1.0.1", ok=False))
+
+    def test_a_version_belongs_to_one_branch(self):
+        self.ship("1.0.0")
+        self.tool("release", "start", "1.0.1")
+        self.assertIn("release/1.0.1", self.tool("release", "hotfix", "1.0.1", "Fix the total", ok=False))
+        self.assertEqual(len(self.prs()), 3)
+
+    def test_a_long_history_fits_in_the_pr(self):
+        for i in range(12):
+            self.git("commit", "-q", "--allow-empty", "-m", f"{i} " + "x" * 6000)
+        self.git("push", "-q", "origin", "develop")
+        self.tool("release", "start", "1.0.0")
+        self.assertLess(len(self.prs()[0]["body"]), 65536)
+        self.assertIn("- 0 xxx", self.on("origin/release/1.0.0", "CHANGELOG.md"))
+
+    def test_old_release_branches_do_not_block_a_new_one(self):
+        self.git("tag", "v1.0.0")
+        self.git("push", "-q", "origin", "v1.0.0", "develop:refs/heads/release/legacy", "develop:refs/heads/release/0.9.0")
+        self.tool("release", "start", "1.1.0")
+
+    def test_runs_from_inside_the_release_worktree(self):
+        self.tool("release", "start", "1.0.0")
+        wt = self.worktree("release-1.0.0")
+        res = subprocess.run([str(wt / "factory" / "bin" / "release"), "ready", "1.0.0"], cwd=wt, capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_a_dev_version_on_develop_does_not_break_the_merge_back(self):
+        self.write("VERSION", "0.1.0\n")
+        self.commit("Add a version")
+        self.git("push", "-q", "origin", "develop")
+        self.tool("release", "start", "1.0.0")
+        self.write("VERSION", "1.1.0-dev\n")
+        self.commit("Open the next version")
+        self.git("push", "-q", "origin", "develop")
+        self.tool("release", "ready", "1.0.0")
+        self.merge(1)
+        self.tool("release", "finish", "1.0.0")
+        self.assertEqual(self.on("origin/develop", "VERSION"), "1.1.0-dev")

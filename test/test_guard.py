@@ -76,6 +76,18 @@ class GuardTest(unittest.TestCase):
     def test_a_command_after_a_heredoc_is_still_checked(self):
         self.check(self.repo, ["cat > a.md <<'EOF'\nit's text\nEOF\ngit commit -m x"], True)
 
+    def test_follows_a_branch_change_in_the_same_command(self):
+        self.check(self.repo, ["git switch -c feature/z && git commit -m x", "git switch feature/x && git commit -m x",
+                               "git checkout -b feature/z origin/develop && git add a && git commit -m x",
+                               "git switch --no-track -c feature/z origin/develop && git push -u origin HEAD"], False)
+        self.check(self.feature, ["git switch develop && git commit -m x",
+                                  "git checkout main && git merge feature/x && git push"], True)
+        self.check(self.repo, ["git checkout a.txt && git commit -m x", "git checkout -- main && git commit -m x"], True)
+
+    def test_reads_continued_lines(self):
+        self.check(self.feature, ["git push \\\n origin main"], True)
+        self.check(self.repo, ["git push -u \\\n origin feature/x"], False)
+
     def test_other_repos_and_unreadable_commands_pass(self):
         self.check(self.other, ["git commit -m x", "git push origin main"], False)
         self.check(self.repo, ["echo 'unclosed"], False)

@@ -93,6 +93,7 @@ factory/bin/issues
 factory/bin/guard
 factory/bin/release
 factory/dashboard.html
+factory/NOTICE.md
 ```
 
 Copy these to `docs/` (`templates/docs/requirement.md` becomes
@@ -121,13 +122,15 @@ for f in <the first list>; do mkdir -p "$(dirname "$f")" && cp "$SRC/$f" "$f"; d
 for t in <the second list>; do
   f="docs/${t#templates/docs/}"; mkdir -p "$(dirname "$f")" && cp "$SRC/$t" "$f"
 done
+cp "$SRC/LICENSE" factory/LICENSE
 chmod +x factory/checks.sh factory/bin/*
 ```
 
 If the project already has `.claude/settings.json`, merge the `permissions.deny`
 entries and the `PreToolUse` hook into it instead of overwriting it. Don't copy
-`README.md`, `DESIGN.md`, `INSTALL.md`, `LICENSE`, `docs/` or `test/`: they
-describe the reference, not the user's project.
+`README.md`, `DESIGN.md`, `INSTALL.md`, `docs/` or `test/`: they describe the
+reference, not the user's project. The license goes to `factory/LICENSE`, so it
+covers the factory and isn't mistaken for the project's own.
 
 ## 3. Adapt
 
@@ -334,5 +337,8 @@ Then tell the user, in a few lines:
   `factory:needs-human`. Nothing reaches production until they merge a release
   pull request.
 - What you chose for the database, the secrets and `concurrency`.
+- The installed factory files are GPLv3, with the license and their origin in
+  `factory/LICENSE` and `factory/NOTICE.md`. That matters if they distribute the
+  repository; keep both files.
 - Intake runs on Fable once per issue. Depending on their plan it can bill to
   usage credits.

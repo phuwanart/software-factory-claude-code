@@ -47,6 +47,17 @@ class PromptsTest(unittest.TestCase):
         for doc in ("docs/requirement.md", "docs/intent/*", "docs/design/*", "docs/adr/*", "docs/tasks/*"):
             self.assertIn(doc, protected)
 
+    def test_a_job_cannot_change_its_own_guardrails(self):
+        protected = json.loads((ROOT / "factory" / "config.json").read_text())["protected_paths"]
+        for path in ("factory/bin/*", ".claude/settings.json", ".claude/agents/*", ".claude/skills/factory/*"):
+            self.assertIn(path, protected)
+
+    def test_the_install_carries_its_license(self):
+        self.assertIn('cp "$SRC/LICENSE" factory/LICENSE', (ROOT / "INSTALL.md").read_text())
+        notice = (ROOT / "factory" / "NOTICE.md").read_text()
+        for word in ("ZazenCodes", "GPLv3", "2026"):
+            self.assertIn(word, notice)
+
     def test_install_lists_exactly_the_files_that_exist(self):
         listed = set(re.findall(r"^((?:\.claude|factory|templates)/\S+)$", (ROOT / "INSTALL.md").read_text(), re.M))
         ignored = ("__pycache__", "factory/jobs/", ".claude/worktrees/", ".claude/settings.local.json", ".DS_Store")

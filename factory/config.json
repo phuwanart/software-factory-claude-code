@@ -21,6 +21,10 @@
   "protected_paths": [
     "factory/checks.sh",
     "factory/config.json",
+    "factory/bin/*",
+    ".claude/settings.json",
+    ".claude/agents/*",
+    ".claude/skills/factory/*",
     "docs/requirement.md",
     "docs/intent/*",
     "docs/design/*",

@@ -74,5 +74,5 @@ GPLv3 กำหนดให้บอกว่าแก้อะไร repo น�
 | `factory/config.json`, `factory/checks.sh`, `.claude/settings.json` | ถอดส่วน Rails, เพิ่ม production branch, ราคา และ hook |
 | `.claude/agents/`, `templates/docs/` | ถอดส่วน Rails, เพิ่ม `intent/` |
 | `.claude/skills/factory/SKILL.md` | เพิ่มคำสั่งใหม่ |
-| `factory/bin/release`, `factory/bin/guard`, `milestones.md`, `release.md` | ใหม่ |
+| `factory/bin/release`, `factory/bin/guard`, `factory/NOTICE.md`, `milestones.md`, `release.md` | ใหม่ |
 | `README.md`, `DESIGN.md`, `INSTALL.md` | เขียนใหม่ |

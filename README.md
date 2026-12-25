@@ -72,7 +72,7 @@ approver ── APPROVE  → sync กับ develop, ผ่าน gate อีก
 | `docs/progress.md` | task ไหนเสร็จแล้ว | builder ใน PR ของตัวเอง |
 | `docs/architecture.md`, `docs/ui.md` | โค้ดและหน้าตาเป็นอย่างไรตอนนี้ | builder เมื่อโค้ดเปลี่ยน |
 
-gate ไม่ให้ job ที่แก้เอกสารแผนผ่าน งานที่แผนไม่พอจะหยุดเป็น `BLOCKED` แล้วมาถามคุณ
+gate ไม่ให้ job ที่แก้หรือลบเอกสารแผนที่มีอยู่ผ่าน งานที่แผนไม่พอจะหยุดเป็น `BLOCKED` แล้วมาถามคุณ
 
 ## Git flow
 
@@ -113,4 +113,4 @@ python3 -m unittest discover -s test
 
 ## License
 
-[GPLv3](LICENSE) เหมือนต้นฉบับของ [ZazenCodes](https://zazencodes.com/) ฉบับที่แจกจ่ายต่อต้องเป็น GPLv3 ด้วย รายการที่แก้จากต้นฉบับอยู่ท้าย [`DESIGN.md`](DESIGN.md#ที่มาของโค้ด)
+[GPLv3](LICENSE) เหมือนต้นฉบับของ [ZazenCodes](https://zazencodes.com/) ฉบับที่แจกจ่ายต่อต้องเป็น GPLv3 ด้วย ไฟล์ที่ติดตั้งในโปรเจกต์ของคุณก็เป็น GPLv3 เช่นกัน ตัวติดตั้งจึงคัดลอก license และ [`factory/NOTICE.md`](factory/NOTICE.md) ไปด้วย รายการที่แก้จากต้นฉบับอยู่ท้าย [`DESIGN.md`](DESIGN.md#ที่มาของโค้ด)
