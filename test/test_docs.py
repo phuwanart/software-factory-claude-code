@@ -47,6 +47,13 @@ class PromptsTest(unittest.TestCase):
         for doc in ("docs/requirement.md", "docs/intent/*", "docs/design/*", "docs/adr/*", "docs/tasks/*"):
             self.assertIn(doc, protected)
 
+    def test_install_lists_exactly_the_files_that_exist(self):
+        listed = set(re.findall(r"^((?:\.claude|factory|templates)/\S+)$", (ROOT / "INSTALL.md").read_text(), re.M))
+        ignored = ("__pycache__", "factory/jobs/", ".claude/worktrees/", ".claude/settings.local.json", ".DS_Store")
+        real = {str(p.relative_to(ROOT)) for top in (".claude", "factory", "templates")
+                for p in (ROOT / top).rglob("*") if p.is_file()}
+        self.assertEqual(listed, {p for p in real if not any(i in p for i in ignored)})
+
 
 if __name__ == "__main__":
     unittest.main()

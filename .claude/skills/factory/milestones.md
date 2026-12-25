@@ -9,7 +9,7 @@ Work in a worktree, so the user's checkout stays theirs:
 
 ```bash
 git fetch origin
-git worktree add .worktrees/<slug> -b feature/<slug> origin/<base>
+git worktree add --no-track .worktrees/<slug> -b feature/<slug> origin/<base>
 ```
 
 `<slug>` is `plan-m<n>` or `close-m<n>`. If the branch already exists, resume

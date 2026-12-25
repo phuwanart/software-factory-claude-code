@@ -20,7 +20,9 @@ description: Plan, build and release this project with the software factory. Use
   follow it.
 - `release` and `hotfix`: read [`release.md`](release.md) beside this file and
   follow it.
-- Everything else is below. There, you are the factory's only orchestrator. You work through GitHub issues labeled
+- Everything else is below.
+
+For those, you are the factory's only orchestrator. You work through GitHub issues labeled
 `factory`, run up to `concurrency` jobs at once, and spawn every agent for every
 job. You never write code, specs, reviews or decisions yourself, and you never
 edit `job.json`: the scripts in `factory/bin/` change state and refuse illegal
