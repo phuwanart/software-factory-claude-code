@@ -1,5 +1,7 @@
 """Tests for factory/bin/gate. Run: python3 -m unittest test/test_gate.py"""
 
+import io
+import json
 import subprocess
 import sys
 import tempfile
@@ -8,6 +10,7 @@ import unittest
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
+from unittest import mock
 
 PATH = str(Path(__file__).resolve().parents[1] / "factory" / "bin" / "gate")
 _loader = SourceFileLoader("gate", PATH)
@@ -55,6 +58,21 @@ class RunChecksLock(unittest.TestCase):
     def test_hook_skips_when_a_run_is_in_progress(self):
         self.hold()
         self.assertIsNone(gate.run_checks(self.worktree, wait=False))
+
+    def test_hook_finds_the_prompt_after_queued_commands(self):
+        root = gate.FACTORY
+        gate.CHECKS.write_text("echo broken; exit 3\n")
+        (root / "jobs" / "001-job" / "job.json").write_text(json.dumps({"worktree": str(self.worktree)}))
+        transcript = root / "agent-1.jsonl"
+        transcript.write_text("\n".join(json.dumps(line) for line in [
+            {"type": "attachment", "attachment": {"type": "queued_command"}},
+            {"type": "user", "message": {"content": "Job folder: /x/\nJob: 001-job. Round: 1."}}]))
+        event = io.StringIO(json.dumps({"agent_transcript_path": str(transcript)}))
+        with mock.patch("sys.stdin", event), mock.patch("sys.stderr", io.StringIO()) as err:
+            with self.assertRaises(SystemExit) as stop:
+                gate.hook()
+        self.assertEqual(stop.exception.code, 2)
+        self.assertIn("broken", err.getvalue())
 
 
 class ProgressTest(unittest.TestCase):

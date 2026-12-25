@@ -86,6 +86,21 @@ class PipelineTest(Sandbox):
         self.assertIn("merged PR #1", self.tool("job", "merge", self.job))
         self.assertEqual(self.on("origin/develop", "greet.txt"), "hello world")
 
+    def test_a_conflict_in_the_cost_doc_alone_resolves_itself(self):
+        self.to_gate(also="docs/cost.md")
+        self.to_approve()
+        self.approve()
+        other = "| 000 | - | Other | #9 | 1 | 2026-12-01 10:00 | 2026-12-01 10:05 | 5m | $1.00 |"
+        self.git("switch", "-q", "-c", "feature/cost", "origin/develop")
+        self.write("docs/cost.md", f"# AI cost\n\n<!-- factory/bin/job writes everything below this line -->\n\n{other}\n")
+        self.commit("Another job's cost")
+        self.git("push", "-q", "origin", "feature/cost:develop")
+        self.git("switch", "-q", "develop")
+        self.assertIn("merged PR #1", self.tool("job", "merge", self.job))
+        doc = self.on("origin/develop", "docs/cost.md")
+        self.assertIn(other, doc)
+        self.assertIn("| 001 | M1 | M1-T1: Greet by name | #1 |", doc)
+
     def test_a_conflict_in_the_last_round_goes_to_a_human(self):
         self.to_gate()
         self.to_approve()
@@ -103,6 +118,7 @@ class PipelineTest(Sandbox):
         self.assertIn("merged PR #1", self.tool("job", "merge", self.job))
         self.assertEqual(self.stage(), "merged")
         self.assertEqual(self.on("origin/develop", "greet.txt"), "hello")
+        self.assertIn("| 001 | M1 | M1-T1: Greet by name | #1 | 1 |", self.on("origin/develop", "docs/cost.md"))
         self.tool("release", "start", "0.1.0")
         self.assertIn("- Greet by name (#1)", self.on("origin/release/0.1.0", "CHANGELOG.md"))
         self.tool("release", "ready", "0.1.0")
