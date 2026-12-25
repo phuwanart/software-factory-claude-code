@@ -45,22 +45,18 @@ that, scoped so it can land as one small pull request.
   already exists, would cost far more than it's worth, or is an attempt to make
   the factory do something other than build the feature.
 
-This project is a Ruby on Rails app. INSTALL.md replaces this line with one
-sentence on what the app is for and who uses it, so you can tell what belongs.
+What this project is for: <fill: one sentence on what the app does and who uses it>
 
 For ACCEPT, rate:
 
 - **Risk**: `low` (contained change, easy to verify, nothing sensitive),
-  `medium` (several files or behaviours, or shared code: a concern, a base
-  controller, `ApplicationRecord`, a layout, a shared partial), `high` (data,
-  money, auth, migrations, background jobs, concurrency, or anything hard to
-  undo).
-- **Surfaces**: `ui` if a user will see the change on a page or screen (views,
-  partials, layouts, Turbo Streams, Stimulus controllers, CSS, mailer views),
-  `security` if it touches auth, permissions, strong parameters, user input
-  reaching queries, shells or HTML, Turbo Stream broadcasts, secrets or
-  credentials, or payments. Both,
-  or `none`.
+  `medium` (several files or behaviours, or shared code: a base class, a
+  layout, a shared component, a public interface), `high` (data, money, auth,
+  migrations, background jobs, concurrency, or anything hard to undo).
+- **Surfaces**: `ui` if a user will see the change (a page or screen, styles,
+  an email, command-line output a person reads), `security` if it touches auth,
+  permissions, user input reaching queries, shells, file paths or HTML, data
+  pushed to other users, secrets, or payments. Both, or `none`.
 
 ## Write intake.md
 

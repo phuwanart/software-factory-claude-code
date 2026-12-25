@@ -1,8 +1,8 @@
 # Architecture
 
-Read it when you add a route, a table, a controller or a concern. How each feature area works is in `design/` (index in `design/README.md`).
+Read it when you add an endpoint, a table, a module or a shared component. How each feature area works is in `design/` (index in `design/README.md`).
 
-- **Routes**: <fill: how routes are declared; the root; nesting>
-- **Controllers**: <fill: response formats each write action answers; the status for a failed save and for a redirect after a write; strong params style>
-- **Turbo Stream targets**: <fill: where target ids come from>
-- **Tables**: changed only through migrations, committed with the `db/schema.rb` they produce. <fill: Authentication and how queries are scoped to the signed-in user, or "No auth exists yet">
+- **Layers**: <fill: the main folders, what belongs in each, and what each must not do>
+- **Entry points**: <fill: how routes, commands or handlers are declared, and how they validate input and report errors>
+- **Data**: <fill: how the schema changes, and the files a change must commit>
+- **Access**: <fill: how users sign in and how queries are scoped to them, or "No auth exists yet">

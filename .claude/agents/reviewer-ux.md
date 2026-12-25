@@ -31,11 +31,9 @@ is in the main checkout; your one file goes there.
 ## Look at it
 
 If the change shows up on a page, use it like a visitor would. Start the dev
-server from CLAUDE.md in the worktree, in the background, on your port, with its own pid
-file so it doesn't clash with the other reviewer's server in the same worktree:
-`cd <worktree> && bin/rails db:prepare && bin/rails server -p <port> -P tmp/pids/server-<port>.pid -d`.
-With tailwindcss-rails, build the CSS first, since a fresh worktree has none:
-`cd <worktree> && bin/rails db:prepare && bin/rails tailwindcss:build && bin/rails server -p <port> -P tmp/pids/server-<port>.pid -d`.
+server from CLAUDE.md in the worktree, in the background, on your port. The other reviewer
+runs its own server in the same worktree: use a separate pid file or build
+directory if the framework needs one, as CLAUDE.md says.
 
 Then use the `agent-browser` CLI (run `agent-browser skills get core` first).
 Pass `--session <job-id>-ux` on every `agent-browser` call, so other jobs'
@@ -54,32 +52,25 @@ never kill by process name.
 
 - The flow does what the spec promises, with no dead ends.
 - Loading, empty and error states exist and say something useful.
-- Each kind of user the change affects (signed out, signed in, different roles)
-  gets a sensible path, following the patterns the app already uses. INSTALL.md
-  replaces this line with this app's kinds of users.
-- Forms: validation errors show next to the field and keep what was typed;
-  flash messages say what happened; Turbo submits and redirects land somewhere
-  sensible, including after a failed save (422).
-- Turbo: a failed save renders with status 422 (`:unprocessable_content`, or
-  `:unprocessable_entity` on Rack before 3.1; either is fine, otherwise Turbo
-  shows no errors), a redirect after a DELETE uses `status: :see_other`, links
-  inside a Turbo Frame target the right frame or `_top` (no "Content missing"),
-  a Turbo Stream update also refreshes the flash and any counts it affects, and
-  the back button shows no stale state from the Turbo cache.
-- Act in place, never jump: an action inside one section (a Turbo Frame or
-  Stream update, filtering, sorting, paging, switching a tab, opening details)
+- Each kind of user the change affects gets a sensible path, following the
+  patterns the app already uses. This app's kinds of users: <fill: roles, signed
+  in or out, admin>.
+- Forms: validation errors show next to the field and keep what was typed; a
+  message says what happened; a submit lands somewhere sensible, including after
+  a failed save; submitting twice doesn't act twice.
+- Navigation: links work, and the back button shows no stale state.
+- Act in place, never jump: an action inside one section (filtering, sorting, paging, switching a tab, opening details)
   redraws only that section, keeps the scroll position and focus, and leaves
   the rest of the page as it was. A full page reload is right only when the
   change reaches beyond the section. Check it after scrolling down first, not
   only from the top of the page.
-- Stimulus: what a controller adds still makes sense before its JavaScript
-  connects, and it works with the keyboard as well as the mouse.
+- Before scripts load, what the page shows still makes sense, and everything
+  works with the keyboard as well as the mouse.
 - The copy is short, plain and consistent with the rest of the app.
 - Links and buttons: a link goes somewhere, a button does something. An action
-  that changes data is a button (`button_to`, a form submit), not a `link_to`
-  with `data-turbo-method`; going to a page is a link.
+  that changes data is a button; going to a page is a link.
 - Motion: transitions are brief, follow the action, and respect
-  `prefers-reduced-motion` (Tailwind `motion-safe:` and `motion-reduce:`).
+  `prefers-reduced-motion`.
 - Accessibility: real buttons and links, labels, focus order, keyboard use, and
   alt text.
 - Mobile: it works at phone width.

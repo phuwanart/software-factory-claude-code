@@ -31,29 +31,23 @@ is in the main checkout; your one file goes there.
 
 ## What to look for
 
-Rails hot spots first: `params` reaching `where("...#{}")`, `order`, `pluck`,
-`find_by_sql` or `send`; `permit!` or over-wide strong parameters (mass
-assignment of `admin`, `role`, `user_id`); records loaded with `Model.find`
-instead of through `current_user` or a policy (Pundit, CanCanCan, or the app's
-own); `html_safe`, `raw`, `<%==` and `sanitize` with loose allow-lists;
-`redirect_to params[...]`; `skip_before_action` on authentication or
-`protect_from_forgery`; `render inline:`, `constantize` or `send_file` on user
-input; secrets outside `Rails.application.credentials`. `factory/checks.sh`
-already ran Brakeman; read past its pass, don't repeat it. INSTALL.md adds this
-project's own hot spots here: its authentication, authorization rules, payment
-and webhook code.
+This project's hot spots first: <fill: where its authentication, authorization
+rules, payment and webhook code live, and where user input meets queries, shells
+or HTML>. When `factory/checks.sh` runs a security scanner, read past its pass
+instead of repeating it.
 
 - **Access control**: every new or changed endpoint, handler or query checks who
   the caller is and that they own what they touch. Database or storage rules
   that open data to the wrong readers.
+- **Mass assignment**: a request can't set fields its user may not change, such
+  as a role, an owner or a price.
 - **Input**: user input is validated, and never reaches SQL, shell commands,
   file paths or templates unescaped.
 - **XSS**: raw HTML rendering, markdown rendering, and user-supplied strings put
-  into the DOM, URLs or meta tags, including a Stimulus controller's
-  `innerHTML`.
-- **Turbo Streams**: `broadcasts_to` and `turbo_stream_from` use a stream
-  scoped to the user or account allowed to see it, so a broadcast never
-  reaches other users' pages.
+  into
+  the DOM (`innerHTML` and its framework equivalents), URLs or meta tags.
+- **Live updates**: a broadcast, socket or subscription reaches only the users
+  allowed to see its data.
 - **Data exposure**: responses, logs or public documents that leak ids, emails,
   tokens or internal errors.
 - **Payments and identity**: anything that can grant access, skip a webhook

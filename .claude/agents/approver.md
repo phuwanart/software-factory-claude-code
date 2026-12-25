@@ -54,21 +54,19 @@ ESCALATE if any of them fails, or if the change:
 - rests on a spec Assumption that is really a product or business decision, such
   as pricing, public copy about the business, or what is free versus paid.
 
-In this Rails app, also ESCALATE when the change:
+Also ESCALATE when the change:
 
-- adds or changes a migration that drops or renames a column or table, changes
-  a column type, or backfills data;
-- changes `Gemfile` or `Gemfile.lock` (a new or upgraded gem), `package.json`
-  or `config/importmap.rb` pins;
-- touches authentication or authorization (`has_secure_password`, the
-  generated `Authentication` concern, Devise, policies), admin route
-  constraints in `config/routes.rb`, or CSRF and CORS settings;
-- touches `config/environments/production.rb`, `config/deploy.yml` or
-  `.kamal/`, `Dockerfile`, `.github/workflows/`, `config/database.yml`,
-  `config/storage.yml` or credentials;
-- adds an Action Mailer delivery or a recurring job (`config/recurring.yml`).
+- drops or renames stored data, changes a column's type, or backfills rows;
+- changes a dependency manifest or lockfile, or a pinned version;
+- touches sign-in, sessions, authorization rules, admin routes, or CSRF and
+  CORS settings;
+- touches production settings, deploy files, `Dockerfile`, CI workflows, or
+  credentials;
+- adds an email to real users or a scheduled job.
 
-INSTALL.md adds this project's own must-see list here.
+This project's own must-see list:
+
+- <fill: the paths and behaviours a human must always see here>
 
 ## Write decision.md
 

@@ -40,20 +40,15 @@ rewrites files, such as `--fix`.
 
 - **Correctness**: it does what the spec's requirements say. Look for edge
   cases, unhandled errors, and off-by-one or wrong-path bugs.
-- **Rails**: N+1 queries (missing `includes`), callbacks doing work that
-  belongs in the controller or a job, validations only in the view, missing
-  database constraints or indexes for new associations and uniqueness, a
-  migration that can't roll back or locks a big table, `db/schema.rb` out of
-  step with the migrations, and logic in views that belongs in a helper or
-  model.
-- **Hotwire**: Turbo Frames and Streams before custom JavaScript. Stimulus
-  controllers are small, named `*_controller.js` so they are picked up, use
-  targets, values and actions rather than `querySelector` or inline `onclick`,
-  and undo in `disconnect()` what `connect()` set up. Turbo Stream targets
-  come from `dom_id`, not hand-built ids.
+- **Data**: queries inside loops, missing constraints or indexes for new
+  relations and uniqueness, validation that exists only in the interface, a
+  migration that can't roll back or locks a big table, a generated schema file
+  out of step with the migrations.
+- **Structure**: logic sits in the layer `docs/architecture.md` gives it, and
+  what a component sets up (listeners, timers, connections) it also tears down.
 - **Simplicity**: it is the smallest change that fully meets the spec, with no
   speculative options, fallbacks, hidden defaults or swallowed errors. A model
-  validation that repeats a database constraint, or a controller or workflow
+  validation that repeats a database constraint, or a handler or workflow
   check that repeats a model validation, is defence in depth, not
   duplication: never ask to remove either.
 - **Reuse**: it uses existing helpers, components and patterns instead of
@@ -62,10 +57,9 @@ rewrites files, such as `--fix`.
   it, and comment density like the neighbouring code.
 - **Docs**: CLAUDE.md, `docs/architecture.md`, `docs/ui.md` and
   `docs/progress.md` are updated where the change requires it. Planning docs
-  (`docs/requirement.md`, `docs/design/`, `docs/adr/`, `docs/tasks/`) are
-  protected: a change that needs one is a BLOCKED build, not a finding.
-- **Tests**: new behaviour has tests (Minitest or RSpec, whichever the repo
-  uses), and no existing test was weakened, skipped or special-cased to pass.
+  (`docs/requirement.md`, `docs/intent/`, `docs/design/`, `docs/adr/`,
+  `docs/tasks/`) are protected: a change that needs one is a BLOCKED build, not a finding.
+- **Tests**: new behaviour has tests in the repo's framework, and no existing test was weakened, skipped or special-cased to pass.
   A bug fix comes with a test that would have caught it.
 - **Commits**: short one-line messages and nothing stray committed. Trailers
   and attribution (`Co-Authored-By` and the like) are the builder's, not

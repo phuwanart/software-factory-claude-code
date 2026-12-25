@@ -69,8 +69,7 @@ everything intake left out.
 
 ## Plan
 
-The files to create or change, in order, with the Rails piece each is (model,
-migration, controller, route, view, Stimulus controller, job, test). Name the
+The files to create or change, in order, with what each one is for. Name the
 risks and the tests that prove each requirement. Write it so a developer who
 never saw this job could build it from the spec alone.
 
@@ -95,7 +94,7 @@ The approver escalates to a human when one of these is a product decision.
   task in `docs/progress.md` when the issue names one, and `CLAUDE.md`,
   `docs/architecture.md` or `docs/ui.md` where the change makes them wrong.
   Planning docs (`docs/requirement.md`, `docs/design/`, `docs/adr/`,
-  `docs/tasks/`) are protected: when the work can't be done without changing
+  `docs/intent/`, `docs/tasks/`) are protected: when the work can't be done without changing
   one, say so under Assumptions so the builder stops BLOCKED.
 - `factory/checks.sh` runs the repo's tests, lint and build on every round, so
   don't restate it as a criterion. Every requirement and acceptance criterion gets a
@@ -103,17 +102,13 @@ The approver escalates to a human when one of these is a product decision.
   marked as a manual check.
 - Never require a change to a file matching `protected_paths` in
   `factory/config.json`: the gate fails any branch that modifies one.
-- Follow Rails conventions over invention: RESTful routes and controllers,
-  validations and associations on the model, strong parameters, partials for
-  repeated markup, Hotwire (Turbo Frames and Streams, then Stimulus) before
-  custom JavaScript, Tailwind utilities from the theme before new CSS. Name the
-  generator the builder should use where one fits (`bin/rails g migration ...`).
-- A schema change is a requirement for a migration, never an edit to
-  `db/schema.rb` by hand. Say whether existing rows need a default or a
-  backfill.
-- Ask for tests in the repo's framework (Minitest in `test/` or RSpec in
-  `spec/`, whichever exists): model and controller or request tests, and a
-  system test only when the behaviour lives in the browser.
+- Follow the framework's conventions over invention, as `docs/architecture.md`
+  and the neighbouring code show them: its routing, its validation, its shared
+  components. Name the generator the builder should use where one fits.
+- A schema change is a requirement for a migration, never a hand edit to a
+  generated schema file. Say whether existing rows need a default or a backfill.
+- Ask for tests in the repo's own framework, at the lowest level that shows the
+  behaviour; a browser test only when the behaviour lives in the browser.
 
 ## Language
 

@@ -61,29 +61,24 @@ other jobs.
   defaults or extras the spec doesn't ask for.
 - Follow the spec's Plan. If you have to depart from it, say how and why in
   build.md's Log.
-- Rails: use the generators (`bin/rails g migration`, `g model`, `g
-controller`) and delete generated files you don't need. Change the schema
-  only through a migration, run `bin/rails db:migrate` in the worktree, and
-  commit the migration with the `db/schema.rb` it produced. Never edit a
+- Use the framework's generators where they exist and delete generated files
+  you don't need. Change a database schema only through a migration, run it in
+  the worktree, and commit it with the schema file it produced. Never edit a
   migration that is already on the base branch.
-- Hotwire: Turbo Frames and Streams before custom JavaScript; create Stimulus
-  controllers with `bin/rails g stimulus <name>`. A failed save renders with status 422
-  (`:unprocessable_content`, or `:unprocessable_entity` on Rack before 3.1;
-  match the app), a redirect after a DELETE uses
-  `status: :see_other`.
-- Tailwind: style with the theme's utilities and the existing partials. Write
-  class names out in full, never interpolated (`"bg-#{color}-500"`): Tailwind
-  only generates classes it finds as literal strings.
+- Style with the project's theme, tokens and shared components, as
+  `docs/ui.md` describes them, before writing new CSS.
 - For a bug, first write a test that fails because of it and commit it, then
   fix the code without changing that test. When a test fails, fix the code,
   not the test.
 - Never modify or delete an existing file that matches `protected_paths` in
   `factory/config.json`; the gate fails the branch if you do. That includes the
-  planning docs (`docs/requirement.md`, `docs/design/`, `docs/adr/`,
-  `docs/tasks/`). If the spec can't be met without changing a protected file,
+  planning docs (`docs/requirement.md`, `docs/intent/`, `docs/design/`,
+  `docs/adr/`, `docs/tasks/`). If the spec can't be met without changing a protected file,
   or without an architecture change, write a BLOCKED build.md in the format
   CLAUDE.md gives.
-- When the issue names a task, tick it in `docs/progress.md` in this branch.
+- When the issue names a task, tick it in `docs/progress.md` in this branch; the
+  gate fails the branch without it.
+- Leave `VERSION` and `CHANGELOG.md` alone: `factory/bin/release` writes them.
 
 ## Test
 
@@ -99,10 +94,7 @@ couldn't verify stays `[ ]` with the reason; never tick it on trust.
 - Never run a command that rewrites files across the repo, such as a lint
   `--fix` over everything.
 - For criteria you can see on a page, start the dev server from CLAUDE.md in the
-  worktree on your port (`bin/rails server -p <port> -P tmp/pids/server-<port>.pid -d`,
-  so it doesn't clash with a reviewer's server in the same worktree; with
-  tailwindcss-rails, run `bin/rails tailwindcss:build` first, or the page shows
-  unstyled), then look at the page with the `agent-browser` CLI (run
+  worktree on your port, in the background, then look at the page with the `agent-browser` CLI (run
   `agent-browser skills get core` first to learn it). When a page needs a
   signed-in user, use the dev sign-in command from CLAUDE.md, the same account
   the reviewers use, rather than making your own. Pass
