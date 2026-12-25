@@ -11,7 +11,7 @@
 ```text
 Install this software factory in this project. Follow INSTALL.md in:
 
-<path หรือ URL ของ repo นี้>
+https://github.com/phuwanart/software-factory-claude-code
 ```
 
 agent จะถามสี่เรื่องก่อนเริ่ม แล้วคัดลอกไฟล์ เติม `factory/checks.sh` จาก CI ของคุณ ร่าง `docs/` จากโค้ดจริง และเปิด PR ให้ตรวจ รายละเอียดอยู่ใน [`INSTALL.md`](INSTALL.md)
