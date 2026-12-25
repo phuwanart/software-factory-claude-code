@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Open one GitHub issue per planned task.
+
+Usage: issues M<n> [--dry-run]
+
+Reads `docs/tasks/M<n>.md` as it is on `origin/<base_branch>` (so no issue is
+queued before its plan is merged), and for each `## M<n>-T<k> — <summary>`
+heading opens an issue titled `M<n>-T<k>: <summary>` with the queue label.
+Skips a task that already has an issue with that title prefix, open or closed
+(among the newest 1000 issues),
+so running it twice is safe. Prints one line per task.
+"""
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+FACTORY = Path(__file__).resolve().parents[1]
+CONFIG = json.loads((FACTORY / "config.json").read_text())
+
+
+def die(msg):
+    print(f"issues: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def run(cmd):
+    return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+
+
+def heading(milestone):
+    return re.compile(rf"^## ({re.escape(milestone)}-T\d+) — (.+?)\s*$")
+
+
+def parse_tasks(text, milestone):
+    heading_re, tasks, lines = heading(milestone), [], text.splitlines()
+    starts = [i for i, line in enumerate(lines) if line.startswith("## ")] + [len(lines)]
+    for start, end in zip(starts, starts[1:]):
+        m = heading_re.match(lines[start])
+        if m:
+            tasks.append((m[1], m[2], "\n".join(lines[start:end]).strip()))
+    return tasks
+
+
+def main(argv):
+    dry_run = "--dry-run" in argv
+    args = [a for a in argv if a != "--dry-run"]
+    if len(args) != 1 or not re.fullmatch(r"M\d+", args[0]):
+        die("usage: issues M<n> [--dry-run]")
+    milestone, base = args[0], CONFIG["base_branch"]
+    path = f"docs/tasks/{milestone}.md"
+    try:
+        run(["git", "fetch", "origin", base])
+    except subprocess.CalledProcessError as e:
+        die(f"git fetch origin {base} failed: {(e.stderr or '').strip()}")
+    try:
+        text = run(["git", "show", f"origin/{base}:{path}"])
+    except subprocess.CalledProcessError:
+        die(f"{path} isn't on origin/{base}: merge the plan first")
+    tasks = parse_tasks(text, milestone) or die(
+        f"no '## {milestone}-T<k> — <summary>' headings in {path}")
+    # A task whose heading doesn't parse would silently get no issue: stop instead.
+    loose = re.compile(rf"^## {re.escape(milestone)}-T\d+\b")
+    bad = [line for line in text.splitlines() if loose.match(line) and not heading(milestone).match(line)]
+    if bad:
+        die(f"fix these headings in {path} to '## {milestone}-T<k> — <summary>' (em dash): " + "; ".join(bad))
+    ids = [t[0] for t in tasks]
+    dupes = sorted({i for i in ids if ids.count(i) > 1})
+    if dupes:
+        die(f"task ids used twice in {path}: {', '.join(dupes)}")
+    try:
+        create_issues(path, tasks, dry_run)
+    except subprocess.CalledProcessError as e:
+        die(f"`{' '.join(e.cmd[:3])}` failed: {(e.stderr or '').strip()}")
+
+
+def create_issues(path, tasks, dry_run):
+    # Not --search: GitHub's search index lags, so a just-created issue could be missed.
+    # shortcut: sees the newest 1000 issues; raise --limit for a repo with more.
+    listed = json.loads(run(["gh", "issue", "list", "--state", "all", "--limit", "1000",
+                             "--json", "number,title"]))
+    for task_id, summary, entry in tasks:
+        found = next((i for i in listed if i["title"].startswith(f"{task_id}:")), None)
+        if found:
+            print(f"exists #{found['number']} {task_id}")
+        elif dry_run:
+            print(f"would create {task_id}")
+        else:
+            body = (f"Planned task. Spec source: `{path}` → {task_id}. "
+                    f"The task file wins over this text.\n\n{entry}")
+            url = run(["gh", "issue", "create", "--title", f"{task_id}: {summary}",
+                       "--label", CONFIG["labels"]["queue"], "--body", body])
+            print(f"created #{url.strip().rsplit('/', 1)[-1]} {task_id}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
