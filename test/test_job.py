@@ -56,6 +56,34 @@ class CostTest(unittest.TestCase):
         self.transcript(queued, queued, self.prompt, reply("a", "claude-haiku-5-5"))
         self.assertEqual(job.cost_usd({"id": "001-a"}), 0.5)
 
+    def test_keeps_the_saved_cost_when_transcripts_are_gone(self):
+        saved = {"id": "001-a", "round": 0, "cost_usd": 1.25}
+        self.assertEqual(job.sync(saved)["cost_usd"], 1.25)
+
+    def test_summary_totals_cost_and_time(self):
+        jobs = [{"id": f"00{n}-a", "issue": n, "stage": "merged", "round": 1, "pr": n, "agents": None, "cost_usd": 1.0,
+                 "started": "2026-12-01T10:00:00Z", "ended": f"2026-12-01T10:{n}5:00Z"} for n in (3, 4)]
+        out = io.StringIO()
+        with mock.patch.object(job, "all_jobs", return_value=jobs), contextlib.redirect_stdout(out):
+            job.cmd_summary([])
+        self.assertIn("total $2.00, 1h20m ", out.getvalue())
+
+    def test_cost_doc_keeps_listed_jobs_and_adds_the_rest(self):
+        done = {"stage": "merged", "round": 2, "pr": 7, "agents": None, "cost_usd": 3.0,
+                "started": "2026-12-01T10:00:00Z", "ended": "2026-12-01T11:05:00Z"}
+        jobs = [{**done, "id": "002-m1-t1-greet", "title": "M1-T1: Greet | by name"},
+                {**done, "id": "003-fix-it", "title": "Fix it", "stage": "rejected", "pr": None},
+                {**done, "id": "004-m1-t2-running", "title": "M1-T2: Running", "stage": "build"}]
+        intro = f"# AI cost\n\nMy own words.\n\n{job.COST_MARK}\n"
+        first = job.cost_doc(intro, jobs)
+        self.assertTrue(first.startswith(intro))
+        self.assertIn("**$6.00, 2h10m, 2 jobs**", first)
+        self.assertRegex(first, r"\| 002 \| M1 \| M1-T1: Greet \\\| by name \| #7 \| 2 \| 2026-12-01 \d\d:\d\d "
+                                r"\| 2026-12-01 \d\d:\d\d \| 1h05m \| \$3.00 \|\n")
+        self.assertIn("| 003 | - | Fix it | rejected |", first)
+        self.assertNotIn("Running", first)
+        self.assertEqual(first, job.cost_doc(first, []))  # the job folders are gone: the rows stay
+
 
 if __name__ == "__main__":
     unittest.main()

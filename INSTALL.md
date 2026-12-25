@@ -112,6 +112,7 @@ templates/docs/ui.md
 templates/docs/milestones.md
 templates/docs/progress.md
 templates/docs/learnings.md
+templates/docs/cost.md
 templates/docs/design/README.md
 templates/docs/intent/_template.md
 templates/docs/tasks/_template.md
@@ -206,7 +207,7 @@ behaviour you didn't see; what you're unsure of goes under `Open:` in
   interface, its rules with their `R-<n>`, and the names its tests depend on.
   List each in `design/README.md`.
 - `adr/0001-docs-drive-the-factory.md`: set the date to today.
-- `decision.md`, `milestones.md`, `progress.md`, `learnings.md`, the
+- `decision.md`, `milestones.md`, `progress.md`, `learnings.md`, `cost.md`, the
   `_template.md` files and `0000-template.md`: leave as they are.
 - A new, empty project gets only the Vision and an empty design index.
 
@@ -262,6 +263,7 @@ Docs in `docs/` are the source of truth, not chat history.
 | `docs/decision.md` | You are about to ask or choose something: it may be decided already |
 | `docs/adr/` | You make or question a significant decision |
 | `docs/milestones.md`, `docs/progress.md` | You plan, or tick a finished task |
+| `docs/cost.md` | You need what the factory has cost, in money and time |
 | `docs/sessions/` | You resume a task stopped mid-way |
 | `docs/archive/` | Never for a task: closed milestones, history only |
 
@@ -420,11 +422,12 @@ one left out, such as those for Rails, Hotwire and Tailwind.
 **Docs.** If the project has the docs system, change only the rules of the
 workflow:
 
-- add `docs/intent/_template.md` and `docs/decision.md` if they are missing;
+- add `docs/intent/_template.md`, `docs/decision.md` and `docs/cost.md` if they are
+  missing. The next job adds the old jobs to a new `docs/cost.md`;
 - `docs/conventions.md` and `docs/milestones.md`: bring the branch rules and the
   description of a milestone in line with the templates;
 - `CLAUDE.md`: replace its software factory section with the one in step 3, add
-  the `docs/intent/` and `docs/decision.md` rows, and correct the rules on planning docs, merging and
+  the `docs/intent/`, `docs/decision.md` and `docs/cost.md` rows, and correct the rules on planning docs, merging and
   asking. If those sections are in `AGENTS.md`, change them there.
 
 Leave requirements, design, tasks, progress, learnings and the archive alone. If
