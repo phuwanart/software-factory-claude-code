@@ -44,7 +44,7 @@ class PromptsTest(unittest.TestCase):
 
     def test_planning_docs_are_protected(self):
         protected = json.loads((ROOT / "factory" / "config.json").read_text())["protected_paths"]
-        for doc in ("docs/requirement.md", "docs/intent/*", "docs/design/*", "docs/adr/*", "docs/tasks/*"):
+        for doc in ("docs/requirement.md", "docs/decision.md", "docs/intent/*", "docs/design/*", "docs/adr/*", "docs/tasks/*"):
             self.assertIn(doc, protected)
 
     def test_a_job_cannot_change_its_own_guardrails(self):

@@ -104,6 +104,7 @@ Copy these to `docs/` (`templates/docs/requirement.md` becomes
 
 ```
 templates/docs/requirement.md
+templates/docs/decision.md
 templates/docs/tech-stack.md
 templates/docs/architecture.md
 templates/docs/conventions.md
@@ -205,8 +206,8 @@ behaviour you didn't see; what you're unsure of goes under `Open:` in
   interface, its rules with their `R-<n>`, and the names its tests depend on.
   List each in `design/README.md`.
 - `adr/0001-docs-drive-the-factory.md`: set the date to today.
-- `milestones.md`, `progress.md`, `learnings.md`, the `_template.md` files and
-  `0000-template.md`: leave as they are.
+- `decision.md`, `milestones.md`, `progress.md`, `learnings.md`, the
+  `_template.md` files and `0000-template.md`: leave as they are.
 - A new, empty project gets only the Vision and an empty design index.
 
 **`VERSION` and `CHANGELOG.md`.** Create `VERSION` with the number of the latest
@@ -258,6 +259,7 @@ Docs in `docs/` are the source of truth, not chat history.
 | `docs/design/` (index in `README.md`) | You build in a feature area: the file and section your task names |
 | `docs/tasks/<milestone>.md`, `docs/learnings.md` | You start a task |
 | `docs/intent/<milestone>.md` | You need to know why a milestone exists |
+| `docs/decision.md` | You are about to ask or choose something: it may be decided already |
 | `docs/adr/` | You make or question a significant decision |
 | `docs/milestones.md`, `docs/progress.md` | You plan, or tick a finished task |
 | `docs/sessions/` | You resume a task stopped mid-way |
@@ -267,7 +269,7 @@ Docs in `docs/` are the source of truth, not chat history.
 
 - An ambiguous requirement gets options and a question, never a guess. Undecided items go under `Open:` in `docs/requirement.md`. In a factory job, intake asks through NEEDS-INFO and later steps record their calls under Assumptions.
 - One task per session or factory job.
-- Planning docs (`docs/requirement.md`, `docs/intent/`, `docs/design/`, `docs/adr/`, `docs/tasks/`) change only in `/factory plan` and `/factory close`, with a human. A task that needs one changed, or an architecture change, stops:
+- Planning docs (`docs/requirement.md`, `docs/decision.md`, `docs/intent/`, `docs/design/`, `docs/adr/`, `docs/tasks/`) change only in `/factory plan` and `/factory close`, with a human. A task that needs one changed, or an architecture change, stops:
   BLOCKED — Task: <id> | Problem | Affects: design/<file>.md -> <section> | Options | No architecture changes have been made.
   A factory builder writes that as `STATUS: BLOCKED` with a `## Blocked` section in `build.md`.
 - When something breaks, name the wrong layer (requirement, design, task or code) before fixing.
@@ -418,11 +420,11 @@ one left out, such as those for Rails, Hotwire and Tailwind.
 **Docs.** If the project has the docs system, change only the rules of the
 workflow:
 
-- add `docs/intent/_template.md`;
+- add `docs/intent/_template.md` and `docs/decision.md` if they are missing;
 - `docs/conventions.md` and `docs/milestones.md`: bring the branch rules and the
   description of a milestone in line with the templates;
 - `CLAUDE.md`: replace its software factory section with the one in step 3, add
-  the `docs/intent/` row, and correct the rules on planning docs, merging and
+  the `docs/intent/` and `docs/decision.md` rows, and correct the rules on planning docs, merging and
   asking. If those sections are in `AGENTS.md`, change them there.
 
 Leave requirements, design, tasks, progress, learnings and the archive alone. If
