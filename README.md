@@ -69,6 +69,7 @@ approver ── APPROVE  → sync กับ develop, ผ่าน gate อีก
 |---|---|---|
 | `docs/intent/M<n>.md` | ทำไมถึงทำ milestone นี้ | คุณ ตอน `plan` |
 | `docs/requirement.md` | ผลิตภัณฑ์ต้องทำอะไร และข้อที่ยังไม่ตัดสิน | คุณ ตอน `plan` |
+| `docs/decision.md` | ตัดสินใจเรื่องเล็กอะไรไว้ และเพราะอะไร (เรื่องใหญ่อยู่ใน `docs/adr/`) | คุณ ตอน `plan` และ `close` |
 | `docs/design/`, `docs/adr/` | แต่ละส่วนทำงานอย่างไร และตัดสินใจอะไรไว้ | คุณ ตอน `plan` และ `close` |
 | `docs/tasks/M<n>.md` | งานที่ builder ทำตาม | คุณ ตอน `plan` |
 | `docs/progress.md` | task ไหนเสร็จแล้ว | builder ใน PR ของตัวเอง |

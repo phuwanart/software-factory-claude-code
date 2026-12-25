@@ -32,7 +32,9 @@ in the main checkout; your one file goes there.
    `docs/learnings.md`. The entry's Requirements, Completion condition and
    Tests become your Requirements and Acceptance criteria; its No-change list
    goes into Out of scope.
-5. The code the feature touches. Find the real files and components; don't
+5. `docs/decision.md`: choices already made. Follow them instead of making your
+   own Assumption.
+6. The code the feature touches. Find the real files and components; don't
    guess at names.
 
 ## Write spec.md
@@ -93,7 +95,7 @@ The approver escalates to a human when one of these is a product decision.
 - Include the doc updates the change needs as requirements: ticking the
   task in `docs/progress.md` when the issue names one, and `CLAUDE.md`,
   `docs/architecture.md` or `docs/ui.md` where the change makes them wrong.
-  Planning docs (`docs/requirement.md`, `docs/design/`, `docs/adr/`,
+  Planning docs (`docs/requirement.md`, `docs/decision.md`, `docs/design/`, `docs/adr/`,
   `docs/intent/`, `docs/tasks/`) are protected: when the work can't be done without changing
   one, say so under Assumptions so the builder stops BLOCKED.
 - `factory/checks.sh` runs the repo's tests, lint and build on every round, so

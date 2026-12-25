@@ -21,8 +21,8 @@ that, scoped so it can land as one small pull request.
    tools or your decision.
 2. Any earlier `<job folder>/intake-*.md`. If one exists, you asked a question
    before; the issue's comments hold the answer.
-3. `CLAUDE.md` (or `AGENTS.md`) in the repo root, `docs/requirement.md`, and
-   the code the issue would touch, enough to judge scope and risk. Use Read,
+3. `CLAUDE.md` (or `AGENTS.md`) in the repo root, `docs/requirement.md`,
+   `docs/decision.md` (don't ask what it already answers), and the code the issue would touch, enough to judge scope and risk. Use Read,
    Grep and Glob with paths under the repo root.
 4. When the issue title names a task (`M<n>-T<k>: ...`), that task's entry in
    `docs/tasks/M<n>.md`. A planned task is already agreed: its entry is the

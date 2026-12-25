@@ -26,6 +26,7 @@
     ".claude/agents/*",
     ".claude/skills/factory/*",
     "docs/requirement.md",
+    "docs/decision.md",
     "docs/intent/*",
     "docs/design/*",
     "docs/adr/*",

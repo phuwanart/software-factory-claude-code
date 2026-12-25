@@ -25,7 +25,7 @@ they leave something open, record it under `Open:` in `docs/requirement.md`:
 never fill the gap with a guess.
 
 1. **Read** `docs/requirement.md`, `docs/milestones.md`, `docs/learnings.md`,
-   `docs/design/README.md` and the design files of the area. If `M<n>` is
+   `docs/decision.md`, `docs/design/README.md` and the design files of the area. If `M<n>` is
    already planned or closed, say so and ask what they want changed.
 2. **Intent.** Talk until the idea is concrete: the problem and who has it, what
    is true when it is solved, who and what is affected, what must not change.
@@ -35,7 +35,9 @@ never fill the gap with a guess.
 3. **Requirements and design.** Add an `R-<n>` line per behaviour to
    `docs/requirement.md`, tagged `(milestone: M<n>)`, and rewrite the sections
    of `docs/design/` it changes in place. A decision that is hard to undo, or a
-   new dependency, gets an ADR from `docs/adr/0000-template.md`. Name what
+   new dependency, gets an ADR from `docs/adr/0000-template.md`. Any
+   other choice the user makes between real options, or an `Open:` item they
+   answer, gets a row with its reason in `docs/decision.md`. Name what
    touches security, privacy, money or other people's data, and ask the user to
    decide each one.
 4. **Milestone.** Add its entry to `docs/milestones.md` under Open: goal, scope,
@@ -66,6 +68,7 @@ never fill the gap with a guess.
 3. Find where the code left the design: compare `docs/design/` and
    `docs/architecture.md` with what was built. For each difference ask whether
    the docs or the code should change. Fix the docs here; code becomes an issue.
+   Record what they chose, and why, as in step 3 of planning.
 4. Learn from the jobs. `factory/bin/job summary` shows rounds and cost; the
    milestone's jobs have `m<n>-t<k>` in their id. For each job with more than
    one round, or that went to a human, read why in its folder. Report how many
