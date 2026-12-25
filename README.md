@@ -42,7 +42,7 @@ gate ────FAIL───┤  checks.sh ผ่าน, ไม่แตะไ
    ▼ PASS       │
 reviewers ──────┘  code เสมอ, ux กับ ui เมื่อมีหน้าจอ, security เมื่อแตะจุดเสี่ยง
    ▼
-approver ── APPROVE  → sync กับ develop, ผ่าน gate อีกรอบ, merge
+approver ── APPROVE  → sync กับ develop, ผ่าน gate อีกรอบ, merge (ชนกัน → กลับไป builder รอบใหม่)
          └─ ESCALATE → รอคุณ, label `factory:needs-human`
 ```
 

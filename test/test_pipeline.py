@@ -53,13 +53,53 @@ class PipelineTest(Sandbox):
         (self.folder / "build.md").write_text("STATUS: READY\n")
         self.tool("job", "advance", self.job, "gate")
 
-    def test_a_task_reaches_develop_and_a_release(self):
-        self.to_gate()
+    def to_approve(self, n=1):
+        """Take a job in the gate through round n's gate and review."""
         self.assertIn("GATE: PASS", self.tool("gate", self.job))
         self.tool("job", "advance", self.job, "review")
-        (self.folder / "round-1" / "review-code.md").write_text("VERDICT: PASS\n")
+        (self.folder / f"round-{n}" / "review-code.md").write_text("VERDICT: PASS\n")
         self.tool("job", "advance", self.job, "approve")
+
+    def approve(self):
         (self.folder / "decision.md").write_text("APPROVE\n\n## Why\nFine.\n")
+
+    def test_a_conflict_goes_back_to_the_builder(self):
+        self.to_gate()
+        self.to_approve()
+        self.approve()
+        self.feature("greet", "Greet the world")  # another job lands first, in the same file
+        self.assertIn("round 2", self.tool("job", "merge", self.job))
+        self.assertEqual(self.stage(), "build")
+        self.assertIn("greet.txt", (self.folder / "round-1" / "merge-conflict.md").read_text())
+        self.assertEqual(self.git("status", "--porcelain", cwd=self.wt), "")
+        labels = [label["name"] for label in fake_gh.load(self.state)["issues"][0]["labels"]]
+        self.assertNotIn("factory:needs-human", labels)
+
+        subprocess.run(["git", "merge", "origin/develop"], cwd=self.wt, capture_output=True)
+        self.write("greet.txt", "hello world\n", self.wt)
+        self.commit("Merge origin/develop", self.wt)
+        self.git("push", "-q", "origin", f"factory/{self.job}", cwd=self.wt)
+        self.tool("job", "advance", self.job, "gate")
+        self.to_approve(2)
+        self.tool("job", "merge", self.job, ok=False)  # round 1's approval doesn't cover round 2
+        self.approve()
+        self.assertIn("merged PR #1", self.tool("job", "merge", self.job))
+        self.assertEqual(self.on("origin/develop", "greet.txt"), "hello world")
+
+    def test_a_conflict_in_the_last_round_goes_to_a_human(self):
+        self.to_gate()
+        self.to_approve()
+        self.approve()
+        job = json.loads((self.folder / "job.json").read_text())
+        (self.folder / "job.json").write_text(json.dumps({**job, "round_limit": 1}))
+        self.feature("greet", "Greet the world")
+        self.assertIn("conflicts with develop", self.tool("job", "merge", self.job))
+        self.assertEqual(self.stage(), "needs-human")
+
+    def test_a_task_reaches_develop_and_a_release(self):
+        self.to_gate()
+        self.to_approve()
+        self.approve()
         self.assertIn("merged PR #1", self.tool("job", "merge", self.job))
         self.assertEqual(self.stage(), "merged")
         self.assertEqual(self.on("origin/develop", "greet.txt"), "hello")
@@ -70,6 +110,15 @@ class PipelineTest(Sandbox):
         self.tool("release", "finish", "0.1.0")
         self.assertEqual(self.on("origin/main", "greet.txt"), "hello")
         self.assertEqual(self.on("origin/develop", "VERSION"), "0.1.0")
+
+    def test_the_queue_does_not_ask_github_to_filter_by_label(self):
+        # GitHub's label filter lags: an issue opened seconds ago would be missing from the queue.
+        db = fake_gh.load(self.state)
+        db["issues"].append({**db["issues"][0], "number": 6, "title": "Not for the factory", "labels": []})
+        self.state.write_text(json.dumps(db))
+        self.assertEqual(self.tool("job", "queue").splitlines(), ["new\t5\t-\t-\tM1-T1: Greet by name"])
+        listing = next(c for c in fake_gh.load(self.state)["calls"] if c[:2] == ["issue", "list"])
+        self.assertNotIn("--label", listing)
 
     def test_the_gate_fails_an_unticked_task(self):
         self.to_gate(tick=False)

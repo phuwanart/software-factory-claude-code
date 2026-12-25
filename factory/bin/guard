@@ -24,7 +24,7 @@ CONFIG = json.loads((REPO / "factory" / "config.json").read_text())
 SHARED = {CONFIG["base_branch"], CONFIG["production_branch"]}
 SEPARATORS = "();<>|&\n"
 HEREDOC = re.compile(r"(<<-?[ \t]*(['\"]?)(\w+)\2[^\n]*\n).*?^[ \t]*\3[ \t]*$", re.M | re.S)
-PREFIXES = {"sudo", "env", "time", "command", "exec", "if", "then", "else", "elif", "do", "while", "until", "!", "{"}
+PREFIXES = {"sudo", "env", "time", "nohup", "command", "exec", "if", "then", "else", "elif", "do", "while", "until", "!", "{"}
 
 
 class Text(io.StringIO):
@@ -110,7 +110,7 @@ def check_git(args, cwd, moved):
         options, rest = split_options(args, {"-o", "--push-option", "--repo", "--receive-pack", "--exec"})
         if {"--all", "--branches", "--mirror"} & set(options):
             return "pushing every branch"
-        for ref in rest[1:] or ["HEAD"]:
+        for ref in rest[1:] or ([] if "--tags" in options else ["HEAD"]):
             target = ref.lstrip("+").split(":")[-1].removeprefix("refs/heads/")
             target = branch if target in {"HEAD", "@"} else target
             if target in SHARED:
@@ -126,6 +126,11 @@ def blocked(command, cwd):
         for words in commands(command):
             if not words:
                 continue
+            if words[0] == "timeout":  # timeout [options] <duration> <command>
+                options = {"-k", "--kill-after", "-s", "--signal"}
+                while len(words) > 2 and words[1].startswith("-"):
+                    del words[1:3 if words[1] in options else 2]
+                words = words[2:] or words
             name, args = Path(words[0]).name, words[1:]
             if name == "cd" and args:
                 cwd = cwd / Path(args[-1]).expanduser()

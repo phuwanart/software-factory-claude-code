@@ -84,6 +84,15 @@ class GuardTest(unittest.TestCase):
                                   "git checkout main && git merge feature/x && git push"], True)
         self.check(self.repo, ["git checkout a.txt && git commit -m x", "git checkout -- main && git commit -m x"], True)
 
+    def test_sees_through_timeout_and_nohup(self):
+        self.check(self.feature, ["timeout 60 git push origin main", "timeout -k 5 60s git push origin main",
+                                  "nohup git push origin main"], True)
+        self.check(self.feature, ["timeout 60 git push origin feature/x"], False)
+
+    def test_pushing_only_tags_is_fine_on_a_shared_branch(self):
+        self.check(self.repo, ["git push origin --tags", "git push --tags"], False)
+        self.check(self.repo, ["git push --tags origin develop"], True)
+
     def test_reads_continued_lines(self):
         self.check(self.feature, ["git push \\\n origin main"], True)
         self.check(self.repo, ["git push -u \\\n origin feature/x"], False)
