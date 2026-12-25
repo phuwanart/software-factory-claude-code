@@ -57,5 +57,31 @@ class RunChecksLock(unittest.TestCase):
         self.assertIsNone(gate.run_checks(self.worktree, wait=False))
 
 
+class ProgressTest(unittest.TestCase):
+    """A planned task's branch must tick the task."""
+
+    def missing(self, title, progress):
+        with tempfile.TemporaryDirectory() as tmp:
+            if progress is not None:
+                (Path(tmp) / "docs").mkdir()
+                (Path(tmp) / "docs" / "progress.md").write_text(progress)
+            return gate.progress_missing({"title": title}, tmp)
+
+    def test_unticked_task_is_missing(self):
+        self.assertEqual(self.missing("M1-T1: Add x", "- [ ] M1-T1 Add x\n"), "M1-T1")
+
+    def test_ticked_task_is_fine(self):
+        self.assertIsNone(self.missing("M1-T1: Add x", "- [ ] M1-T2 y\n\n- [x] M1-T1 Add x\n"))
+
+    def test_longer_task_id_does_not_count(self):
+        self.assertEqual(self.missing("M1-T1: Add x", "- [x] M1-T10 Add x\n"), "M1-T1")
+
+    def test_no_progress_file(self):
+        self.assertEqual(self.missing("M1-T1: Add x", None), "M1-T1")
+
+    def test_unplanned_issue_needs_no_tick(self):
+        self.assertIsNone(self.missing("Fix typo", None))
+
+
 if __name__ == "__main__":
     unittest.main()
