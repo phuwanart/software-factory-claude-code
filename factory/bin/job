@@ -17,6 +17,7 @@ Usage:
   job agents <job> <json>        record the routed agent set (called by factory/bin/route)
   job sync <job>                 refresh reviews, gate and cost from the job's files
   job summary [<job>...]         table of jobs: issue, stage, PR, cost, time
+  job cost <file>                add the finished jobs it lacks to this copy of docs/cost.md
 
 <job> is a job id (004-dark-mode) or an issue number (12).
 """
@@ -38,6 +39,8 @@ CONFIG = json.loads((FACTORY / "config.json").read_text())
 LABELS = CONFIG["labels"]
 BASE = CONFIG["base_branch"]
 MARKER = "<!-- factory -->"
+COST_DOC = "docs/cost.md"
+COST_MARK = "<!-- factory/bin/job writes everything below this line -->"
 
 TRANSITIONS = {
     "intake": {"needs-info", "rejected", "spec"},
@@ -332,7 +335,9 @@ def sync(job):
                 line = first_line(rd / f"review-{r}.md")
                 m = re.fullmatch(r"VERDICT:\s*(PASS|CHANGES)", line or "")
                 job["reviews"][r] = m.group(1) if m else ("pending" if line is None else "invalid")
-    job["cost_usd"] = cost_usd(job)
+    # Claude Code deletes transcripts after 30 days; the saved cost then outlives them.
+    # shortcut: a price corrected downwards doesn't lower a saved cost, edit job.json if that matters.
+    job["cost_usd"] = max(job.get("cost_usd", 0.0), cost_usd(job))
     return job
 
 
@@ -626,6 +631,11 @@ def cmd_merge(job):
 
     git(job, "fetch", "origin", BASE)
     merged = git(job, "merge", "--no-edit", f"origin/{BASE}", check=False)
+    if merged.returncode != 0 and git(job, "diff", "--name-only", "--diff-filter=U").stdout.split() == [COST_DOC]:
+        # Take the base's rows; this job's own are written again below.
+        git(job, "checkout", "--theirs", "--", COST_DOC)
+        git(job, "add", COST_DOC)
+        merged = git(job, "commit", "--no-edit")
     if merged.returncode != 0:
         git(job, "merge", "--abort", check=False)
         why = f"The branch conflicts with {BASE}:\n\n```\n{merged.stdout.strip()}\n```"
@@ -635,6 +645,12 @@ def cmd_merge(job):
         save(advance(sync(job), "build"))
         print(f"{job['id']}: conflicts with {BASE}, back to build for round {job['round']}")
         return
+    doc = Path(job["worktree"]) / COST_DOC
+    if doc.exists():
+        write_cost_doc(doc, job)
+        git(job, "add", COST_DOC)
+        if git(job, "diff", "--cached", "--quiet", check=False).returncode != 0:
+            git(job, "commit", "-m", f"Record the cost of {job['id']}")
     gate = subprocess.run([str(BIN / "gate"), job["id"], "--merge"], capture_output=True, text=True)
     if gate.returncode != 0:
         return fail(f"The gate failed after syncing with {BASE}. "
@@ -681,11 +697,14 @@ def cmd_agents(job, spec):
     save(job)
 
 
-def elapsed(job):
+def minutes(job):
     start = datetime.fromisoformat(job["started"].replace("Z", "+00:00"))
     end = datetime.fromisoformat(job["ended"].replace("Z", "+00:00")) if job["ended"] else datetime.now(timezone.utc)
-    minutes = int((end - start).total_seconds() // 60)
-    return f"{minutes // 60}h{minutes % 60:02d}m" if minutes >= 60 else f"{minutes}m"
+    return int((end - start).total_seconds() // 60)
+
+
+def clock(mins):
+    return f"{mins // 60}h{mins % 60:02d}m" if mins >= 60 else f"{mins}m"
 
 
 def cmd_summary(args):
@@ -694,11 +713,55 @@ def cmd_summary(args):
     for j in jobs:
         sync(j)  # for display only; the orchestrator owns the saved state
         rows.append((j["id"], f"#{j['issue']}", j["stage"], str(j["round"]),
-                     f"#{j['pr']}" if j["pr"] else "-", f"${j['cost_usd']:.2f}", elapsed(j)))
+                     f"#{j['pr']}" if j["pr"] else "-", f"${j['cost_usd']:.2f}", clock(minutes(j))))
     widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
     for r in rows:
         print("  ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip())
-    print(f"total ${sum(j['cost_usd'] for j in jobs):.2f} (API-equivalent, factory agents only)")
+    print(f"total ${sum(j['cost_usd'] for j in jobs):.2f}, {clock(sum(map(minutes, jobs)))} (API-equivalent, factory agents only)")
+
+
+# ---- docs/cost.md ----------------------------------------------------------
+
+
+def cost_row(job):
+    task = re.match(r"(M\d+)-T\d+:", job["title"])
+    outcome = [f"#{job['pr']}"] * bool(job["pr"]) + ["rejected"] * (job["stage"] == "rejected")
+    times = [datetime.fromisoformat((job[k] or now()).replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%d %H:%M")
+             for k in ("started", "ended")]
+    return [job["id"].split("-")[0], task[1] if task else "-", job["title"].replace("|", "\\|"), " ".join(outcome) or "-",
+            str(job["round"]), *times, clock(minutes(job)), f"${job['cost_usd']:.2f}"]
+
+
+def cost_doc(text, jobs):
+    """`text` with a row for each finished job it lacks, and its total worked out again.
+
+    The rows already there are the only record of jobs whose folder is gone, so they are read back and kept.
+    """
+    intro, _, old = text.partition(COST_MARK)
+    rows = {}
+    for line in re.findall(r"^\| \d{3,} \|.*\|$", old, re.M):
+        cells = [c.strip() for c in re.split(r"(?<!\\)\|", line)[1:-1]]
+        rows[cells[0]] = cells
+    for j in jobs:
+        number = j["id"].split("-")[0]
+        if j["stage"] == "merging" or j["stage"] in TERMINAL and number not in rows:
+            rows[number] = cost_row(sync(j))
+    rows = [rows[number] for number in sorted(rows, key=int)]
+    mins = 0
+    for *_, time, _ in rows:
+        hours, _, rest = time.rpartition("h")
+        mins += int(hours or 0) * 60 + int(rest.strip("m"))
+    head = ["No.", "Milestone", "Job", "PR", "Rounds", "Started", "Ended", "Time", "Cost"]
+    table = "\n".join("| " + " | ".join(r) + " |" for r in [head, ["---"] * len(head), *rows])
+    usd = sum(float(r[-1].strip("$")) for r in rows)
+    return f"{intro}{COST_MARK}\n\n**${usd:.2f}, {clock(mins)}, {len(rows)} jobs**\n\n{table}\n"
+
+
+def write_cost_doc(path, merging=None):
+    # Read without the jobs' locks: two merges waiting for each other's would never end.
+    jobs = [json.loads(p.read_text()) for p in sorted(JOBS.glob("*/job.json"))]
+    jobs = [j for j in jobs if j["stage"] in TERMINAL] + ([merging] if merging else [])
+    path.write_text(cost_doc(path.read_text(), jobs))
 
 
 def main(argv):
@@ -730,6 +793,8 @@ def main(argv):
             print(f"{job['id']}: {job['stage']} round {job['round']} gate {job['gate'] or '-'} {reviews}".rstrip())
         elif cmd == "summary":
             cmd_summary(args)
+        elif cmd == "cost" and len(args) == 1 and Path(args[0]).is_file():
+            write_cost_doc(Path(args[0]))
         else:
             die(f"bad arguments: {' '.join(argv)}\n\n{__doc__.strip()}")
     except Refused as e:

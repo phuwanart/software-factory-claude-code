@@ -77,11 +77,15 @@ never fill the gap with a guess.
    - a line in `CLAUDE.md` for a mistake agents made twice;
    - a check in `factory/checks.sh` for a mistake a script can catch, which is
      stronger than a line in a prompt.
-5. Move the milestone's entry, with a Closed note, to
+5. Run `<repo>/factory/bin/job cost <worktree>/docs/cost.md`, with the main
+   checkout's script, where the jobs are: it adds the finished jobs that a
+   person merged or rejected. Never edit its table by hand. Tell the user the
+   milestone's total and the project's, in money and time.
+6. Move the milestone's entry, with a Closed note, to
    `docs/archive/milestones.md`, its task file to `docs/archive/tasks/` and its
    intent to `docs/archive/intent/`. Add its row under Closed in
    `docs/milestones.md` and take its lines out of `docs/progress.md`.
-6. Commit, ask to push, and open the pull request. Ask whether to release now
+7. Commit, ask to push, and open the pull request. Ask whether to release now
    (`/factory release <x.y.z>`).
 
 After the user merges either pull request, remove its worktree and branch.

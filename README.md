@@ -73,6 +73,7 @@ approver ── APPROVE  → sync กับ develop, ผ่าน gate อีก
 | `docs/design/`, `docs/adr/` | แต่ละส่วนทำงานอย่างไร และตัดสินใจอะไรไว้ | คุณ ตอน `plan` และ `close` |
 | `docs/tasks/M<n>.md` | งานที่ builder ทำตาม | คุณ ตอน `plan` |
 | `docs/progress.md` | task ไหนเสร็จแล้ว | builder ใน PR ของตัวเอง |
+| `docs/cost.md` | ใช้ AI ไปเท่าไร ทั้งเงินและเวลา แยกราย job | `factory/bin/job` ใน PR ของแต่ละ job |
 | `docs/architecture.md`, `docs/ui.md` | โค้ดและหน้าตาเป็นอย่างไรตอนนี้ | builder เมื่อโค้ดเปลี่ยน |
 
 gate ไม่ให้ job ที่แก้หรือลบเอกสารแผนที่มีอยู่ผ่าน งานที่แผนไม่พอจะหยุดเป็น `BLOCKED` แล้วมาถามคุณ
