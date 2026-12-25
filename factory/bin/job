@@ -557,8 +557,10 @@ def cmd_queue():
     for j in jobs.values():
         if j["stage"] not in TERMINAL and j["pr"] and pr_state(j) == "MERGED":
             save(advance(sync(j), "merged"))
-    issues = gh_json("issue", "list", "--label", LABELS["queue"], "--state", "open",
-                     "--limit", "200", "--json", "number,title")
+    # Not --label: GitHub's filter lags, so an issue opened seconds ago would be missing.
+    # shortcut: sees the newest 1000 open issues; raise --limit for a repo with more.
+    issues = [i for i in gh_json("issue", "list", "--state", "open", "--limit", "1000", "--json", "number,title,labels")
+              if LABELS["queue"] in {l["name"] for l in i["labels"]}]
     open_numbers = {i["number"] for i in issues}
     running_rows, replied_rows, new_rows, other_rows = [], [], [], []
     for issue in sorted(issues, key=lambda i: i["number"]):

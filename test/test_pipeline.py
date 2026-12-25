@@ -71,6 +71,15 @@ class PipelineTest(Sandbox):
         self.assertEqual(self.on("origin/main", "greet.txt"), "hello")
         self.assertEqual(self.on("origin/develop", "VERSION"), "0.1.0")
 
+    def test_the_queue_does_not_ask_github_to_filter_by_label(self):
+        # GitHub's label filter lags: an issue opened seconds ago would be missing from the queue.
+        db = fake_gh.load(self.state)
+        db["issues"].append({**db["issues"][0], "number": 6, "title": "Not for the factory", "labels": []})
+        self.state.write_text(json.dumps(db))
+        self.assertEqual(self.tool("job", "queue").splitlines(), ["new\t5\t-\t-\tM1-T1: Greet by name"])
+        listing = next(c for c in fake_gh.load(self.state)["calls"] if c[:2] == ["issue", "list"])
+        self.assertNotIn("--label", listing)
+
     def test_the_gate_fails_an_unticked_task(self):
         self.to_gate(tick=False)
         self.assertIn("M1-T1 isn't ticked", self.tool("gate", self.job, ok=False))
