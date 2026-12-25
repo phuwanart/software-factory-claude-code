@@ -4,6 +4,9 @@ You are a coding agent installing this factory into the user's project, whatever
 its stack. Copy what's generic, adapt what's repo-specific, verify it, and
 report. Work in the project's root, with Claude Code started there.
 
+If the project already has `factory/bin/job`, it has an earlier edition: follow
+[Upgrade](#upgrade) at the end instead.
+
 The source is the folder or repository the user pointed you at. Call it `SRC`.
 For a GitHub repository, clone it into a temporary directory outside the project
 and use that path.
@@ -343,3 +346,106 @@ Then tell the user, in a few lines:
   repository; keep both files.
 - Intake runs on Fable once per issue. Depending on their plan it can bill to
   usage credits.
+
+## Upgrade
+
+For a project that already runs an earlier edition of this factory, including
+`software-factory-rails` and the ZazenCodes original. The aim is new scripts and
+prompts, with everything the project decided for itself kept.
+
+### U0. Check
+
+The first three checks of step 0 apply. Then:
+
+- **No job is under way.** Run `factory/bin/job summary` in the main checkout.
+  Every job must be `merged` or `rejected`. Jobs in any other stage were started
+  by the old prompts: list them and ask the user to finish or reject them first,
+  with the old edition.
+- **Which edition is it?** Compare `factory/bin/`, `factory/dashboard.html` and
+  `.claude/skills/factory/` with the history of the repository it came from, and
+  find the commit that matches best. If none is available, ask the user. That
+  commit is the **old edition** below.
+- **What did the project change?** Diff its factory files against the old edition.
+  A change to a script in `factory/bin/` needs the user's decision: show each one,
+  say whether this edition already covers it, and ask whether to carry it over.
+- **Does it use git flow?** If `base_branch` in `factory/config.json` isn't
+  `develop`, tell the user this edition needs a `develop` branch and a production
+  branch, and ask before doing step 1. Without their yes, stop here.
+
+Ask the questions of step 0 that the project's files don't answer.
+
+### U1. Work beside the user's checkout
+
+Do what is missing from step 1. Then, instead of its branch:
+
+```bash
+git fetch origin
+git worktree add --no-track .worktrees/upgrade-factory -b feature/upgrade-factory origin/develop
+```
+
+If `.worktrees/` isn't gitignored yet, use a directory outside the project.
+Everything below happens in that worktree. `factory/jobs/` stays in the main
+checkout and is never touched: it is the project's history.
+
+### U2. Update
+
+Go through the first list of step 2:
+
+| Files | What to do |
+|---|---|
+| `factory/bin/`, `factory/dashboard.html`, `factory/NOTICE.md`, `.claude/skills/factory/` | Replace. Then put back the script changes the user chose to keep |
+| `factory/LICENSE` | Copy it, as in step 2 |
+| `factory/checks.sh` | Keep the project's |
+| `factory/config.json` | Keep the project's values. Add the keys, `protected_paths` entries and prices it lacks |
+| `.claude/settings.json` | Merge, as in step 2 |
+| `.claude/agents/` (the eight listed) | Replace, then fill in as below |
+
+Leave every other agent, skill and command in `.claude/` alone.
+
+**Agents.** Fill each `<fill: ...>` from the code and docs as they are today, not
+from the old text: the old lines describe the project on the day it was
+installed, and may say it has no accounts when it now does. Carry over every rule
+the project added itself, and the framework rules of the old edition that this
+one left out, such as those for Rails, Hotwire and Tailwind.
+
+**Docs.** If the project has the docs system, change only the rules of the
+workflow:
+
+- add `docs/intent/_template.md`;
+- `docs/conventions.md` and `docs/milestones.md`: bring the branch rules and the
+  description of a milestone in line with the templates;
+- `CLAUDE.md`: replace its software factory section with the one in step 3, add
+  the `docs/intent/` row, and correct the rules on planning docs, merging and
+  asking.
+
+Leave requirements, design, tasks, progress, learnings and the archive alone. If
+one of them is wrong, tell the user; don't fix it here. A project without the docs
+system gets it now: the second list of step 2, drafted as in step 3.
+
+Create `VERSION`, `CHANGELOG.md` and the `.gitignore` lines if they are missing.
+
+### U3. Verify
+
+All of step 4, with `root` as the worktree. Then check that the new scripts read
+the old jobs, on a copy:
+
+```bash
+main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+cp -R "$main/factory/jobs" factory/jobs && factory/bin/job summary; rm -r factory/jobs
+```
+
+Every old job is listed with its stage. Costs show as `$0.00` here, because they
+are looked up by the folder the script runs in.
+
+### U4. Hand over
+
+As in step 5, with `feature/upgrade-factory`. Also tell the user:
+
+- which lines in the agents were out of date and what they say now, and the
+  must-see list in `approver.md`, which they should read;
+- which script changes were kept and which were dropped;
+- jobs can no longer change the factory's own files: that now takes a pull
+  request of theirs;
+- after merging: update the local `develop`, then
+  `git worktree remove .worktrees/upgrade-factory`, and restart Claude Code so it
+  loads the new agents and the hook.

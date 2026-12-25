@@ -16,6 +16,8 @@ Install this software factory in this project. Follow INSTALL.md in:
 
 agent จะถามสี่เรื่องก่อนเริ่ม แล้วคัดลอกไฟล์ เติม `factory/checks.sh` จาก CI ของคุณ ร่าง `docs/` จากโค้ดจริง และเปิด PR ให้ตรวจ รายละเอียดอยู่ใน [`INSTALL.md`](INSTALL.md)
 
+โปรเจกต์ที่มี factory รุ่นก่อนอยู่แล้ว (รวมถึง software-factory-rails) ใช้ข้อความเดียวกัน agent จะทำตามหัวข้อ [Upgrade](INSTALL.md#upgrade) ซึ่งเก็บค่าที่โปรเจกต์ปรับไว้และประวัติงานเดิม
+
 ต้องมี: repo บน GitHub, Claude Code 2.1.257 ขึ้นไป, `python3` 3.10 ขึ้นไป และ [`gh`](https://cli.github.com/) ที่ login แล้ว ถ้าโปรเจกต์มีหน้าเว็บ แนะนำให้มี `agent-browser` CLI ด้วย
 
 ## วงจรการทำงาน
