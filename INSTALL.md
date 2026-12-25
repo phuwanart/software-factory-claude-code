@@ -370,7 +370,14 @@ The first three checks of step 0 apply. Then:
   say whether this edition already covers it, and ask whether to carry it over.
 - **Does it use git flow?** If `base_branch` in `factory/config.json` isn't
   `develop`, tell the user this edition needs a `develop` branch and a production
-  branch, and ask before doing step 1. Without their yes, stop here.
+  branch, and ask before doing step 1. Without their yes, stop here. List the
+  open pull requests into the old base branch too, and ask whether to move them
+  to `develop` (`gh pr edit <n> --base develop`): merged as they are, they would
+  go straight to production.
+- **Is `.claude/settings.json` untracked?** Then the user's pull after the merge
+  would refuse to overwrite it. Show it and ask: move it to
+  `.claude/settings.local.json`, which stays theirs, or merge it into the tracked
+  file.
 
 Ask the questions of step 0 that the project's files don't answer.
 
@@ -416,11 +423,12 @@ workflow:
   description of a milestone in line with the templates;
 - `CLAUDE.md`: replace its software factory section with the one in step 3, add
   the `docs/intent/` row, and correct the rules on planning docs, merging and
-  asking.
+  asking. If those sections are in `AGENTS.md`, change them there.
 
 Leave requirements, design, tasks, progress, learnings and the archive alone. If
 one of them is wrong, tell the user; don't fix it here. A project without the docs
-system gets it now: the second list of step 2, drafted as in step 3.
+system gets it now: the second list of step 2, drafted as in step 3. Product facts
+that `CLAUDE.md` or `AGENTS.md` held move into those docs, so each is stated once.
 
 Create `VERSION`, `CHANGELOG.md` and the `.gitignore` lines if they are missing.
 
