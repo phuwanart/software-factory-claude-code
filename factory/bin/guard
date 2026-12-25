@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""PreToolUse hook: keep agents off the shared branches.
+
+Reads a Bash tool event on stdin and exits 2, with the reason on stderr, when
+the command would commit on or push to config.json's `base_branch` or
+`production_branch` in this repo, or merge a pull request with `gh`. Work gets
+there through `factory/bin/job merge`, `factory/bin/release` and people merging
+on GitHub; those scripts run git themselves, so this hook never sees it.
+
+A guardrail, not a sandbox: a command hidden in a script, an alias or `eval`
+passes. Branch protection on GitHub is what really enforces the rule.
+"""
+
+import io
+import json
+import re
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+CONFIG = json.loads((REPO / "factory" / "config.json").read_text())
+SHARED = {CONFIG["base_branch"], CONFIG["production_branch"]}
+SEPARATORS = "();<>|&\n"
+HEREDOC = re.compile(r"(<<-?[ \t]*(['\"]?)(\w+)\2[^\n]*\n).*?^[ \t]*\3[ \t]*$", re.M | re.S)
+PREFIXES = {"sudo", "env", "time", "command", "exec", "if", "then", "else", "elif", "do", "while", "until", "!", "{"}
+
+
+class Text(io.StringIO):
+    """shlex drops a comment with readline(); keep its newline, which ends the command."""
+
+    def readline(self, *args):
+        line = super().readline(*args)
+        if line.endswith("\n"):
+            self.seek(self.tell() - 1)
+        return line
+
+
+def commands(text):
+    """The simple commands in a shell command line, each as a list of words."""
+    lexer = shlex.shlex(Text(HEREDOC.sub(r"\1", text)), posix=True, punctuation_chars=SEPARATORS)
+    lexer.whitespace = " \t\r"
+    lexer.whitespace_split = True
+    words = []
+    for token in lexer:
+        if set(token) <= set(SEPARATORS):
+            yield words
+            words = []
+        elif words or not (token in PREFIXES or re.match(r"\w+=", token)):
+            words.append(token)
+    yield words
+
+
+def split_options(args, with_value):
+    """(options, positionals), dropping the value of each option in with_value."""
+    options, rest, args = [], [], iter(args)
+    for arg in args:
+        if arg.startswith("-"):
+            options.append(arg)
+            if arg in with_value:
+                next(args, None)
+        else:
+            rest.append(arg)
+    return options, rest
+
+
+def git(cwd, *args):
+    res = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+    return res.stdout.strip() if res.returncode == 0 else None
+
+
+def in_this_repo(cwd):
+    common = [git(d, "rev-parse", "--path-format=absolute", "--git-common-dir") if d.is_dir() else None
+              for d in (cwd, REPO)]
+    return common[0] is not None and common[0] == common[1]
+
+
+def check_git(args, cwd):
+    while args and args[0].startswith("-"):
+        if args[0] == "-C" and len(args) > 1:
+            cwd = cwd / Path(args[1]).expanduser()
+        args = args[2 if args[0] in {"-C", "-c", "--git-dir", "--work-tree", "--namespace"} else 1:]
+    if not args or not in_this_repo(cwd):
+        return None
+    sub, args = args[0], args[1:]
+    branch = git(cwd, "branch", "--show-current")
+    if sub in {"commit", "merge", "cherry-pick", "revert", "am"} and branch in SHARED:
+        if {"--ff-only", "--abort", "--quit"} & set(args):
+            return None
+        return f"`git {sub}` on `{branch}`"
+    if sub == "push":
+        options, rest = split_options(args, {"-o", "--push-option", "--repo", "--receive-pack", "--exec"})
+        if {"--all", "--branches", "--mirror"} & set(options):
+            return "pushing every branch"
+        for ref in rest[1:] or ["HEAD"]:
+            target = ref.lstrip("+").split(":")[-1].removeprefix("refs/heads/")
+            target = branch if target in {"HEAD", "@"} else target
+            if target in SHARED:
+                return f"pushing to `{target}`"
+    return None
+
+
+def blocked(command, cwd):
+    """Why the command must not run, or None."""
+    # shortcut: a `cd` inside a subshell also moves the commands after it; scope it if that ever blocks real work.
+    cwd = Path(cwd)
+    try:
+        for words in commands(command):
+            if not words:
+                continue
+            name, args = Path(words[0]).name, words[1:]
+            if name == "cd" and args:
+                cwd = cwd / Path(args[-1]).expanduser()
+            elif name == "git" and (why := check_git(args, cwd)):
+                return why
+            elif name == "gh" and split_options(args, {"-R", "--repo"})[1][:2] == ["pr", "merge"] and in_this_repo(cwd):
+                return "merging a pull request"
+    except ValueError:
+        return None  # not something shlex can read, such as an unclosed quote
+    return None
+
+
+def main():
+    event = json.load(sys.stdin)
+    why = blocked(event["tool_input"].get("command", ""), event["cwd"])
+    if why:
+        print(f"factory/bin/guard: {why} isn't allowed. Work reaches {' and '.join(f'`{b}`' for b in sorted(SHARED))} "
+              "through a pull request: commit on a `feature/` branch, push it, open a PR and ask the user to merge it "
+              "on GitHub. Releases and hotfixes go through factory/bin/release.", file=sys.stderr)
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()
