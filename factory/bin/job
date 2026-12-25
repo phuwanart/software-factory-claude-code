@@ -247,9 +247,11 @@ def label(kind, number, add=None, remove=None):
 # ---- Cost from Claude Code transcripts -------------------------------------
 
 
-def transcripts_dir():
+def transcripts():
     config = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
-    return config / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(REPO))
+    project = re.sub(r"[^A-Za-z0-9]", "-", str(REPO))
+    # The trailing * covers sessions started in a subfolder, such as <repo>/factory.
+    return (config / "projects").glob(f"{project}*/*/subagents/agent-*.jsonl")
 
 
 def prompt_text(line):
@@ -270,9 +272,10 @@ def cost_usd(job):
     needle = f"Job folder: {job_dir(job['id'])}/"
     prices = CONFIG["prices_usd_per_mtok"]
     total, unpriced = 0.0, set()
-    for path in transcripts_dir().glob("*/subagents/agent-*.jsonl"):
+    for path in transcripts():
         with path.open() as f:
-            first = f.readline()
+            # Queued commands can come before the prompt; they have no message.
+            first = next((line for line in f if "message" in json.loads(line)), "")
             if not first or needle not in prompt_text(first):
                 continue
             usage_by_message = {}
